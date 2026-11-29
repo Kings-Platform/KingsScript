@@ -17,6 +17,7 @@ How scripts are written in KingsScript — core and layers follow the same rules
 2. Make it executable: `chmod +x`
 3. Add one line to the `case` in `main.sh` — the core's, or the layer's
 4. Add its line to `help` — `Kings/Help/help.sh` in the core, the `help)` branch in a layer
+5. Add its row to the commands table in the `README.md` — the core's, or the layer's
 
 A folder can also hold a `.md` when the subject needs its own explanation.
 
@@ -61,7 +62,7 @@ A script with subcommands ends in a `case` that calls one function per subcomman
 | Comments | One line above what isn't obvious — the why, not the what. No long docstrings |
 | Input | Arguments only, never prompts — a command that must prompt says so in its `help` line |
 | Output | Result on stdout with `printf`; messages through `print_*` (stderr and log) |
-| Exit codes | `0` success, `1` failure — `127` is reserved for "not mine" in a layer's `main.sh` |
+| Exit codes | `0` success, `1` failure, `124` timeout (as `kings schedule` reports a run that hit `--timeout`) — `127` is reserved for "not mine" in a layer's `main.sh` |
 | Printing | `printf`, not `echo -e` |
 | Secrets | `secret_get <NAME>` — never in a file, never printed |
 | State | Only in `$KINGS_HOME` (`cache_*` or files there), never inside the repo |
@@ -84,7 +85,7 @@ unset KINGS_HOME
 ~/.kingsScripts/bin/kings help
 
 # Syntax check with the shell the hooks use
-for f in $(find Scripts install -name '*.sh'); do /bin/bash -n "$f"; done
+for f in $(find Scripts install templates -name '*.sh' -not -path '*/node_modules/*'); do /bin/bash -n "$f"; done
 ```
 
 ## Git
