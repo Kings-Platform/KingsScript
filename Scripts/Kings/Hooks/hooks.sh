@@ -73,7 +73,7 @@ case "$action" in
   status) hooks_status ;;
   run) hooks_run "$@" ;;
   *)
-    print_error "Usage: kings hooks on|off|status"
+    print_error "Usage: kings hooks on|off|status|run <hook> [args...]"
     exit 1
     ;;
 esac
