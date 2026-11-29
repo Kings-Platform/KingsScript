@@ -1,7 +1,8 @@
 #!/bin/bash
-# `kings schedule add|list|run|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed time
-# of day (or every N minutes) through launchd, so they fire with every terminal closed. A job is either a
-# shell command (`--script`) or a headless Claude Code prompt (`--ai`).
+# `kings schedule add|list|run|trigger|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
+# time of day (or every N minutes) through launchd, so they fire with every terminal closed. A job is either a
+# shell command (`--script`) or a headless Claude Code prompt (`--ai`). An `--on-demand` job has no time: it runs
+# when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run.
 #
 # A job lives in $KINGS_HOME/schedules/<name>.env (outside the repo) and has a launchd agent
 # generated from it in ~/Library/LaunchAgents. The agent only calls `kings schedule run <name>`,
@@ -30,8 +31,8 @@ KEEP_LOGS=30
 RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
 
 usage() {
-  print_error "Usage: kings schedule add <name> (--at HH:MM [--days daily|weekdays|mon,wed,...] | --every MINUTES) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--replace]"
-  print_error "       kings schedule list | run <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
+  print_error "Usage: kings schedule add <name> (--at HH:MM [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
+  print_error "       kings schedule list | run <name> | trigger <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
   print_error "       kings schedule sync [--dry-run] | export"
   exit 1
 }
@@ -56,6 +57,7 @@ require_job() {
 job_file() { printf '%s/%s.env' "$SCHEDULE_DIR" "$1"; }
 last_file() { printf '%s/%s.last' "$SCHEDULE_DIR" "$1"; }
 lock_dir() { printf '%s/%s.lock' "$SCHEDULE_DIR" "$1"; }
+again_file() { printf '%s/%s.again' "$SCHEDULE_DIR" "$1"; }
 log_dir() { printf '%s/logs/%s' "$SCHEDULE_DIR" "$1"; }
 job_label() { printf '%s.%s' "$LABEL_PREFIX" "$1"; }
 plist_file() { printf '%s/%s.plist' "$AGENTS_DIR" "$(job_label "$1")"; }
@@ -113,7 +115,7 @@ load_job() {
 clear_job() {
   JOB_KIND="" JOB_TIME="" JOB_EVERY="" JOB_DAYS="" JOB_COMMAND="" JOB_PROMPT="" JOB_MODEL="" JOB_PERMISSION=""
   JOB_CLAUDE_ARGS="" JOB_WORKDIR="" JOB_TIMEOUT="" JOB_PATH="" JOB_ENABLED="" JOB_NOTIFY="" JOB_ON_START="" JOB_ON_FINISH=""
-  JOB_MANAGED=""
+  JOB_MANAGED="" JOB_RETRY=""
 }
 
 # Writes the settings with %q, so any text round-trips through `.`.
@@ -139,6 +141,7 @@ write_job() {
     printf 'JOB_ON_START=%q\n' "$JOB_ON_START"
     printf 'JOB_ON_FINISH=%q\n' "$JOB_ON_FINISH"
     printf 'JOB_MANAGED=%q\n' "$JOB_MANAGED"
+    printf 'JOB_RETRY=%q\n' "$JOB_RETRY"
   } > "$file"
 }
 
@@ -155,7 +158,7 @@ calendar_entry() {
 write_plist() {
   local name="$1" plist weekdays day
   plist="$(plist_file "$name")"
-  if [ -z "$JOB_EVERY" ]; then
+  if [ -z "$JOB_EVERY" ] && [ -n "$JOB_TIME" ]; then
     parse_time "$JOB_TIME"
     weekdays="$(weekday_numbers "$JOB_DAYS")" || exit 1
   fi
@@ -174,9 +177,10 @@ write_plist() {
     printf '    <key>KINGS_HOME</key><string>%s</string>\n' "$(xml_escape "$KINGS_HOME")"
     printf '    <key>PATH</key><string>%s</string>\n' "$(xml_escape "$JOB_PATH")"
     printf '  </dict>\n'
+    # An on-demand job has no trigger: launchd starts it only through `trigger`
     if [ -n "$JOB_EVERY" ]; then
       printf '  <key>StartInterval</key><integer>%s</integer>\n' "$((JOB_EVERY * 60))"
-    else
+    elif [ -n "$JOB_TIME" ]; then
       printf '  <key>StartCalendarInterval</key>\n  <array>\n'
       if [ -z "$weekdays" ]; then
         calendar_entry ""
@@ -236,9 +240,10 @@ warn_if_protected() {
   print_warn "System Settings > Privacy & Security > Full Disk Access > add /bin/bash, then: kings schedule check $1"
 }
 
-# Human-readable "14:00 daily" / "09:00 mon,fri" / "every 15m".
+# Human-readable "14:00 daily" / "09:00 mon,fri" / "every 15m" / "on demand".
 describe_when() {
   [ -n "$JOB_EVERY" ] && { printf 'every %sm' "$JOB_EVERY"; return; }
+  [ -z "$JOB_TIME" ] && { printf 'on demand'; return; }
   printf '%02d:%02d %s' "$((10#${JOB_TIME%%:*}))" "$((10#${JOB_TIME##*:}))" "${JOB_DAYS:-daily}"
 }
 
@@ -246,11 +251,13 @@ describe_when() {
 parse_add_args() {
   clear_job
   JOB_DAYS="daily" JOB_MODEL="sonnet" JOB_WORKDIR="$HOME" JOB_PATH="$PATH" JOB_ENABLED=1
-  REPLACE=0
+  REPLACE=0 ON_DEMAND=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --at) JOB_TIME="$2"; shift 2 ;;
       --every) JOB_EVERY="$2"; shift 2 ;;
+      --on-demand) ON_DEMAND=1; shift ;;
+      --no-retry) JOB_RETRY=0; shift ;;
       --days) JOB_DAYS="$2"; shift 2 ;;
       --script) JOB_KIND=script; JOB_COMMAND="$2"; shift 2 ;;
       --ai) JOB_KIND=ai; JOB_PROMPT="$2"; shift 2 ;;
@@ -267,8 +274,9 @@ parse_add_args() {
     esac
   done
   [ -n "$JOB_KIND" ] || usage
-  # Exactly one of --at and --every
-  { [ -n "$JOB_TIME" ] || [ -n "$JOB_EVERY" ]; } && { [ -z "$JOB_TIME" ] || [ -z "$JOB_EVERY" ]; } || usage
+  # Exactly one of --at, --every and --on-demand
+  [ $(( $([ -n "$JOB_TIME" ] && echo 1 || echo 0) + $([ -n "$JOB_EVERY" ] && echo 1 || echo 0) + ON_DEMAND )) -eq 1 ] || usage
+  [ "$ON_DEMAND" -eq 1 ] && JOB_DAYS=
   case "$JOB_EVERY" in
     "") ;;
     *[!0-9]* | 0) print_error "--every takes minutes"; exit 1 ;;
@@ -287,7 +295,7 @@ schedule_command_add() {
   shift
   require_valid_name "$name"
   parse_add_args "$@"
-  if [ -z "$JOB_EVERY" ]; then
+  if [ -z "$JOB_EVERY" ] && [ -n "$JOB_TIME" ]; then
     parse_time "$JOB_TIME"
     weekday_numbers "$JOB_DAYS" > /dev/null || exit 1
   fi
@@ -299,8 +307,12 @@ schedule_command_add() {
   write_plist "$name"
   launch_load "$name"
   warn_if_protected "$name"
-  print_success "Scheduled '$name' at $(describe_when) ($JOB_KIND)"
-  print_info "If the Mac is asleep then, launchd runs it as soon as it wakes. Test it now: kings schedule run $name"
+  if [ -z "$JOB_TIME" ] && [ -z "$JOB_EVERY" ]; then
+    print_success "Added '$name', on demand ($JOB_KIND): kings schedule trigger $name starts it"
+  else
+    print_success "Scheduled '$name' at $(describe_when) ($JOB_KIND)"
+    print_info "If the Mac is asleep then, launchd runs it as soon as it wakes. Test it now: kings schedule run $name"
+  fi
 }
 
 schedule_command_list() {
@@ -468,8 +480,9 @@ schedule_command_run() {
   } > "$logfile" 2>&1
   status=$?
   # Most scheduled failures are a service down for a moment (an API's 502), so the run is tried once more after
-  # a pause. Not after a timeout, which would hold the job for another full timeout.
-  if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$scheduled" -eq 1 ]; then
+  # a pause. Not after a timeout, which would hold the job for another full timeout, nor for a job that isn't
+  # safe to run twice (--no-retry).
+  if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$scheduled" -eq 1 ] && [ "$JOB_RETRY" != 0 ]; then
     {
       printf '== failed (exit %s); retrying in %ss\n' "$status" "$RETRY_DELAY"
       sleep "$RETRY_DELAY"
@@ -484,10 +497,50 @@ schedule_command_run() {
   if [ "$status" -ne 0 ]; then
     print_error "'$JOB_NAME' failed (exit $status); see 'kings schedule logs $JOB_NAME'"
     [ "$scheduled" -eq 1 ] && notify_banner "Kings schedule" "$JOB_NAME failed (exit $status). kings schedule logs $JOB_NAME"
-    exit 1
+  else
+    notify_job_result
+    print_success "'$JOB_NAME' finished"
   fi
-  notify_job_result
-  print_success "'$JOB_NAME' finished"
+  run_again_if_triggered "$scheduled"
+  [ "$status" -eq 0 ] || exit 1
+}
+
+# A trigger that arrived while the job was running left a marker: the work it asked for may have come after
+# the run read its input, so the job runs once more, as a new run with its own hooks and log.
+run_again_if_triggered() {
+  [ -f "$(again_file "$JOB_NAME")" ] || return 0
+  rm -f "$(again_file "$JOB_NAME")"
+  rm -rf "$(lock_dir "$JOB_NAME")"
+  trap - EXIT
+  print_info "'$JOB_NAME' was triggered while running; running it again"
+  if [ "$1" -eq 1 ]; then
+    exec /bin/bash "$MAIN_SH" schedule run "$JOB_NAME" --scheduled
+  fi
+  exec /bin/bash "$MAIN_SH" schedule run "$JOB_NAME"
+}
+
+# Starts a job now through launchd, as its schedule would (hooks, banner, retry), and returns at once.
+# A job already running gets one more run after the current one instead of a second run beside it.
+schedule_command_trigger() {
+  require_job "$1"
+  load_job "$1"
+  if [ "$JOB_ENABLED" != 1 ]; then
+    print_warn "'$1' is disabled; not started"
+    exit 0
+  fi
+  if job_running "$1"; then
+    touch "$(again_file "$1")"
+    print_info "'$1' is running; it runs again when this run ends"
+    return 0
+  fi
+  if [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ]; then
+    # Testing mode has no launchd: a detached process stands in for it
+    nohup /bin/bash "$MAIN_SH" schedule run "$1" --scheduled > /dev/null 2>&1 &
+  else
+    is_loaded "$1" || { print_error "'$1' is not loaded in launchd"; exit 1; }
+    launchctl kickstart "gui/$(id -u)/$(job_label "$1")" || exit 1
+  fi
+  print_success "Started '$1' (see 'kings schedule logs $1')"
 }
 
 # Stores the outcome of the last run, shown by `list`.
@@ -587,7 +640,7 @@ schedule_command_disable() {
 schedule_command_remove() {
   require_job "$1"
   launch_unload "$1"
-  rm -f "$(job_file "$1")" "$(last_file "$1")" "$(plist_file "$1")"
+  rm -f "$(job_file "$1")" "$(last_file "$1")" "$(plist_file "$1")" "$(again_file "$1")"
   rm -rf "$(log_dir "$1")" "$(lock_dir "$1")"
   print_success "Removed '$1'"
 }
@@ -615,12 +668,14 @@ job_signature() {
   local when
   if [ -n "$JOB_EVERY" ]; then
     when="every $JOB_EVERY"
+  elif [ -z "$JOB_TIME" ]; then
+    when="on demand"
   else
     parse_time "$JOB_TIME"
     when="$HOUR:$MINUTE $(weekday_numbers "$JOB_DAYS" | sort | tr '\n' ',')"
   fi
   printf '%s\n' "$when" "$JOB_KIND" "$JOB_COMMAND" "$JOB_PROMPT" "$JOB_MODEL" "$JOB_PERMISSION" "$JOB_CLAUDE_ARGS" \
-    "$JOB_WORKDIR" "${JOB_TIMEOUT:-0}" "$JOB_ENABLED" "$JOB_NOTIFY" "$JOB_ON_START" "$JOB_ON_FINISH"
+    "$JOB_WORKDIR" "${JOB_TIMEOUT:-0}" "$JOB_ENABLED" "$JOB_NOTIFY" "$JOB_ON_START" "$JOB_ON_FINISH" "${JOB_RETRY:-1}"
 }
 
 # Prints one change and, unless --dry-run, makes it. "adopt" only marks an identical local job as the
@@ -736,6 +791,8 @@ schedule_command_export() {
     printf 'kings schedule add %q' "$name"
     if [ -n "$JOB_EVERY" ]; then
       printf ' --every %q' "$JOB_EVERY"
+    elif [ -z "$JOB_TIME" ]; then
+      printf ' --on-demand'
     else
       printf ' --at %q --days %q' "$JOB_TIME" "${JOB_DAYS:-daily}"
     fi
@@ -750,6 +807,7 @@ schedule_command_export() {
     [ -n "$JOB_NOTIFY" ] && printf ' --notify %q' "$JOB_NOTIFY"
     [ -n "$JOB_ON_START" ] && printf ' --on-start %q' "$JOB_ON_START"
     [ -n "$JOB_ON_FINISH" ] && printf ' --on-finish %q' "$JOB_ON_FINISH"
+    [ "$JOB_RETRY" = 0 ] && printf ' --no-retry'
     printf ' --replace\n'
     [ "$JOB_ENABLED" = 1 ] || printf 'kings schedule disable %q\n' "$name"
   done
@@ -759,6 +817,7 @@ case "$1" in
   add) shift; schedule_command_add "$@" ;;
   list) schedule_command_list ;;
   run) [ -n "$2" ] || usage; shift; schedule_command_run "$@" ;;
+  trigger) [ -n "$2" ] || usage; schedule_command_trigger "$2" ;;
   logs) [ -n "$2" ] || usage; shift; schedule_command_logs "$@" ;;
   check) [ -n "$2" ] || usage; schedule_command_check "$2" ;;
   enable) [ -n "$2" ] || usage; schedule_command_enable "$2" ;;
