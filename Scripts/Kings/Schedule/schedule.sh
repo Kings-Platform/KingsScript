@@ -31,7 +31,7 @@ KEEP_LOGS=30
 RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
 
 usage() {
-  print_error "Usage: kings schedule add <name> (--at HH:MM [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
+  print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
   print_error "       kings schedule list | run <name> | trigger <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
   print_error "       kings schedule sync [--dry-run] | export"
   exit 1
@@ -74,6 +74,17 @@ parse_time() {
       exit 1
       ;;
   esac
+}
+
+# The job's times of day, one per line: --at takes one time or several, comma-separated ("07:00,14:30").
+job_times() {
+  printf '%s\n' "$JOB_TIME" | tr ', ' '\n\n' | grep -v '^$'
+}
+
+# Validates every time of --at; parse_time exits on the first invalid one.
+check_times() {
+  local time
+  for time in $(job_times); do parse_time "$time"; done
 }
 
 # Prints launchd weekday numbers (Monday=1 ... Sunday=7), one per line; nothing means every day.
@@ -156,10 +167,10 @@ calendar_entry() {
 
 # Generates the launchd agent: a calendar (or interval) trigger that calls `kings schedule run <name>`.
 write_plist() {
-  local name="$1" plist weekdays day
+  local name="$1" plist weekdays day time
   plist="$(plist_file "$name")"
   if [ -z "$JOB_EVERY" ] && [ -n "$JOB_TIME" ]; then
-    parse_time "$JOB_TIME"
+    check_times
     weekdays="$(weekday_numbers "$JOB_DAYS")" || exit 1
   fi
   mkdir -p "$AGENTS_DIR" "$(log_dir "$name")"
@@ -182,11 +193,14 @@ write_plist() {
       printf '  <key>StartInterval</key><integer>%s</integer>\n' "$((JOB_EVERY * 60))"
     elif [ -n "$JOB_TIME" ]; then
       printf '  <key>StartCalendarInterval</key>\n  <array>\n'
-      if [ -z "$weekdays" ]; then
-        calendar_entry ""
-      else
-        for day in $weekdays; do calendar_entry "$day"; done
-      fi
+      for time in $(job_times); do
+        parse_time "$time"
+        if [ -z "$weekdays" ]; then
+          calendar_entry ""
+        else
+          for day in $weekdays; do calendar_entry "$day"; done
+        fi
+      done
       printf '  </array>\n'
     fi
     printf '  <key>StandardOutPath</key><string>%s/launchd.log</string>\n' "$(xml_escape "$(log_dir "$name")")"
@@ -244,7 +258,12 @@ warn_if_protected() {
 describe_when() {
   [ -n "$JOB_EVERY" ] && { printf 'every %sm' "$JOB_EVERY"; return; }
   [ -z "$JOB_TIME" ] && { printf 'on demand'; return; }
-  printf '%02d:%02d %s' "$((10#${JOB_TIME%%:*}))" "$((10#${JOB_TIME##*:}))" "${JOB_DAYS:-daily}"
+  local time
+  for time in $(job_times); do
+    parse_time "$time"
+    printf '%02d:%02d,' "$HOUR" "$MINUTE"
+  done | sed 's/,$//'
+  printf ' %s' "${JOB_DAYS:-daily}"
 }
 
 # Parses `add`'s options into the JOB_* variables; NAME is the first argument.
@@ -300,7 +319,7 @@ schedule_command_add() {
   require_valid_name "$name"
   parse_add_args "$@"
   if [ -z "$JOB_EVERY" ] && [ -n "$JOB_TIME" ]; then
-    parse_time "$JOB_TIME"
+    check_times
     weekday_numbers "$JOB_DAYS" > /dev/null || exit 1
   fi
   if [ -f "$(job_file "$name")" ] && [ "$REPLACE" -ne 1 ]; then
@@ -680,16 +699,17 @@ refuse_if_running() {
 
 # The settings that decide what runs and when, normalized (time, order of the days), so equal jobs compare equal.
 job_signature() {
-  local when days
+  local when days time
   if [ -n "$JOB_EVERY" ]; then
     when="every $JOB_EVERY"
   elif [ -z "$JOB_TIME" ]; then
     when="on demand"
   else
-    parse_time "$JOB_TIME"
+    check_times
     # Captured before sorting: inside a pipeline an invalid day would only fail the pipeline's subshell
     days="$(weekday_numbers "$JOB_DAYS")" || return 1
-    when="$HOUR:$MINUTE $(printf '%s\n' "$days" | sort | tr '\n' ',')"
+    when="$(for time in $(job_times); do parse_time "$time"; printf '%02d:%02d\n' "$HOUR" "$MINUTE"; done |
+      sort | tr '\n' ',') $(printf '%s\n' "$days" | sort | tr '\n' ',')"
   fi
   printf '%s\n' "$when" "$JOB_KIND" "$JOB_COMMAND" "$JOB_PROMPT" "$JOB_MODEL" "$JOB_PERMISSION" "$JOB_CLAUDE_ARGS" \
     "$JOB_WORKDIR" "${JOB_TIMEOUT:-0}" "$JOB_ENABLED" "$JOB_NOTIFY" "$JOB_ON_START" "$JOB_ON_FINISH" "${JOB_RETRY:-1}"
