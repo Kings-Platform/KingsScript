@@ -9,6 +9,7 @@
 
 . "$KINGS_CORE/print.sh"
 . "$KINGS_CORE/notify.sh"
+. "$KINGS_CORE/git.sh"
 
 AUTO=0
 SKIPPED=""
@@ -44,12 +45,6 @@ for m in json.load(sys.stdin):
     if m.get("source") == "directory":
         print(m["name"] + "\t" + m["path"])
 '
-}
-
-default_branch() {
-  local ref
-  ref="$(git -C "$1" symbolic-ref --quiet refs/remotes/origin/HEAD 2> /dev/null)"
-  printf '%s\n' "${ref#refs/remotes/origin/}" | sed 's/^$/main/'
 }
 
 # Pulls a clean clone on its default branch. Otherwise --auto skips its plugins; a manual run
