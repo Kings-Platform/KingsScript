@@ -210,7 +210,7 @@ kings schedule export                  # an `add` line per job, to recreate them
 
 | Option | Meaning |
 |---|---|
-| `--at HH:MM` | 24h time |
+| `--at HH:MM[,HH:MM...]` | 24h time; several times, comma-separated (`--at 07:00,14:30`), run the same job at each one |
 | `--every MINUTES` | Instead of `--at`: run every N minutes (launchd `StartInterval`); `--days` doesn't apply |
 | `--on-demand` | Instead of `--at`/`--every`: no time at all. The job runs when `kings schedule trigger <name>` starts it — from another job's `--on-finish` hook, for instance, to chain a second job after the first — with everything a scheduled run has (hooks, banner, retry). A trigger while the job is running doesn't start a second copy: the job runs once more when the current run ends |
 | `--days` | `daily` (default), `weekdays` or a list such as `mon,wed,fri`. Ignored with `--every`; rejected with `--on-demand` |
