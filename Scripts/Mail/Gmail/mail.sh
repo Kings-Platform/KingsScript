@@ -3,6 +3,7 @@
 # config.env (KINGS_MAIL_ACCOUNT). Setup and every option: README.md next to this script.
 
 . "$KINGS_CORE/print.sh"
+. "$KINGS_CORE/venv.sh"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="$KINGS_HOME/venvs/mail"
@@ -12,22 +13,9 @@ usage() {
   exit 1
 }
 
-# The Google libraries live in a virtualenv under KINGS_HOME, rebuilt when requirements.txt changes.
-ensure_venv() {
-  local stamp="$VENV/.requirements"
-  cmp -s "$HERE/requirements.txt" "$stamp" && return
-  print_info "Preparing the Python environment in $VENV"
-  python3 -m venv "$VENV" &&
-    log_run "$VENV/bin/pip" install --quiet --upgrade -r "$HERE/requirements.txt" &&
-    cp "$HERE/requirements.txt" "$stamp" || {
-    print_error "Could not install the mail dependencies (see today's log)"
-    exit 1
-  }
-}
-
 case "$1" in
   send | attachments | auth | status) ;;
   *) usage ;;
 esac
-ensure_venv
+ensure_venv "$VENV" "$HERE/requirements.txt" mail
 exec "$VENV/bin/python" "$HERE/gmail.py" "$@"

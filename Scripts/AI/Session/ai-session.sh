@@ -48,16 +48,16 @@ refuse_existing() {
 
 start_session() {
   # Long-lived sessions never update themselves: a running session that sees a newer version reinstalls the
-  # binary in place on every check, which breaks scheduled jobs running at that moment. `claude-update` updates
-  # once a day instead.
+  # binary in place on every check, which breaks scheduled jobs running at that moment. Update claude once a day
+  # instead, never from inside a long-lived session.
   # A new session gets its id up front, so it can be recorded without digging through Claude's files.
   local cmd
   if [ -n "$RESUME" ]; then
     SESSION_ID="$RESUME"
-    cmd="env DISABLE_AUTOUPDATER=1 claude --resume \"$RESUME\" --remote-control \"$NAME\""
+    printf -v cmd 'env DISABLE_AUTOUPDATER=1 claude --resume %q --remote-control %q' "$RESUME" "$NAME"
   else
     SESSION_ID="$(uuidgen | tr 'A-Z' 'a-z')"
-    cmd="env DISABLE_AUTOUPDATER=1 claude --session-id \"$SESSION_ID\" --remote-control \"$NAME\""
+    printf -v cmd 'env DISABLE_AUTOUPDATER=1 claude --session-id %q --remote-control %q' "$SESSION_ID" "$NAME"
   fi
   tmux new-session -d -s "$(session_id)" -c "$DIR" "$cmd"
 }

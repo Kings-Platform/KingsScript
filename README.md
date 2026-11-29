@@ -43,7 +43,8 @@ Some commands need more — each one says so when it's missing:
 | `swiftformat` | `git-swiftformatstaged` |
 | Xcode | `xcode-*` |
 | `jq` | `slack-test` |
-| Python 3 | `graph`, `docs-check`, `site-icon`, `mail` (plus a Google Cloud OAuth client, see [its README](Scripts/Mail/Gmail/)) |
+| `tmux` | `ai-session`, `ai-resume` |
+| Python 3 | `graph`, `docs-check`, `site-icon`, `ai-update`, `mail` (plus a Google Cloud OAuth client, see [its README](Scripts/Mail/Gmail/)) |
 | Graphify | `graph` |
 | Node 20+ and `npm install --prefix Scripts/Design/Figma` | `fig-*` |
 | ImageMagick, plus Chrome or `rsvg-convert` for SVG icons | `site-icon` |
@@ -94,6 +95,10 @@ kings layer add /path/to/some-layer
 | `logs/` | One `YYYY-MM-DD.log` per day — past months zipped as `YYYY-MM.zip` |
 | `git-hooks/` | Global git hooks, all forwarding to the layers |
 | `backup/` | `.zshrc` copies taken by the installer |
+| `checkup.lock` | Held while `kings checkup` runs, so two terminals don't run it at once |
+| `schedules/` | `kings schedule` jobs: `<name>.env` settings, `logs/<name>/` run logs, and per job `.last` (last result), `.lock` (held while running) and `.again` (triggered while running) |
+| `venvs/` | Python virtualenvs of the commands that need one (`mail`, `video-edit`) |
+| `ai-sessions.tsv` | Sessions recorded by `ai-session`, read by `ai-resume` |
 
 ## Commands
 
@@ -131,7 +136,7 @@ kings layer add /path/to/some-layer
 | [Mail](Scripts/Mail/Gmail/) | `mail send \| attachments \| auth \| status` | Sends Gmail messages with attachments (or leaves a draft) and downloads attachments, as the account in `config.env` — setup in its README |
 | [Media](Scripts/Media/Video/) | `video-edit <inputs>... --name N` | Joins clips in recording order, speeds them up (1.25x) and burns two-line captions transcribed locally — vertical 1080×1920 for Stories and Reels; `--fast` stretches, `--mute`, `--max-length` parts |
 
-Exit codes: `0` success · `1` error · `127` unknown command.
+Exit codes: `0` success · `1` error · `124` timeout (`kings schedule`) · `127` unknown command.
 
 ## Layers
 
@@ -208,7 +213,7 @@ kings schedule export                  # an `add` line per job, to recreate them
 | `--at HH:MM` | 24h time |
 | `--every MINUTES` | Instead of `--at`: run every N minutes (launchd `StartInterval`); `--days` doesn't apply |
 | `--on-demand` | Instead of `--at`/`--every`: no time at all. The job runs when `kings schedule trigger <name>` starts it — from another job's `--on-finish` hook, for instance, to chain a second job after the first — with everything a scheduled run has (hooks, banner, retry). A trigger while the job is running doesn't start a second copy: the job runs once more when the current run ends |
-| `--days` | `daily` (default), `weekdays` or a list such as `mon,wed,fri` |
+| `--days` | `daily` (default), `weekdays` or a list such as `mon,wed,fri`. Ignored with `--every`; rejected with `--on-demand` |
 | `--script <command>` / `--ai <prompt or @file>` | What runs. A prompt starting with `@` is read from that file on every run |
 | `--model`, `--permission-mode`, `--claude-args` | For `--ai`: model (default `sonnet`), Claude Code permission mode and extra flags (e.g. `--allowedTools ...`) |
 | `--workdir`, `--timeout` | Where it runs, and the limit in seconds (AI jobs default to 3600; exit 124 when hit) |
@@ -249,6 +254,8 @@ Loaded with `. "$KINGS_CORE/<module>.sh"`.
 | `zshrc.sh` | `zshrc_set_block <name> <content>`, `zshrc_remove_block`, `zshrc_has_block` — named blocks in `~/.zshrc` |
 | `timer.sh` | `timer_elapsed` — `HH:MM:SS` since the script started |
 | `layers.sh` | `layers_list`, `layer_name`, `layer_is_valid` |
+| `venv.sh` | `ensure_venv <dir> <requirements.txt> <what>` — a Python virtualenv, rebuilt when the requirements change |
+| `git.sh` | `default_branch [repo]` — the branch `origin/HEAD` points to, `main` when unknown |
 
 Layer scripts also get `KINGS_CORE`, `KINGS_ROOT`, `KINGS_HOME`, `KINGS_CMD` and everything in
 `config.env`. Log lines look like:

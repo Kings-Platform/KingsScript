@@ -3,6 +3,7 @@
 # switching to the default branch first when needed. The remote branch is left alone.
 
 . "$KINGS_CORE/print.sh"
+. "$KINGS_CORE/git.sh"
 
 BRANCH="${1:-$(git branch --show-current 2> /dev/null)}"
 
@@ -10,13 +11,6 @@ validate_input() {
   [ -n "$BRANCH" ] && return
   print_error "Usage: kings git-deletebranch [branch] (inside a git repo, not in detached HEAD)"
   exit 1
-}
-
-# The branch origin/HEAD points to (main, develop...), falling back to main.
-default_branch() {
-  local ref
-  ref="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2> /dev/null)"
-  printf '%s\n' "${ref#refs/remotes/origin/}" | sed 's/^$/main/'
 }
 
 # Can't delete the branch it's on.

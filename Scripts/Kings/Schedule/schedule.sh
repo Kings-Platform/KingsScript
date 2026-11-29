@@ -13,7 +13,7 @@
 # job starts under launchd; granting the access is a manual step in System Settings.
 #
 # KINGS_SCHEDULE_SOURCE (config.env) names a command that keeps the jobs somewhere else, e.g. a table a
-# layer reads; `sync` makes the local jobs match it (see schedule_command_sync for its contract).
+# layer reads; `sync` makes the local jobs match it. The source's contract is in the README ("Jobs from a source").
 #
 # KINGS_LAUNCH_AGENTS overrides the agents folder and KINGS_SCHEDULE_NO_LOAD=1 skips launchctl:
 # both exist so the command can be tested without touching the real login session.
@@ -276,7 +276,11 @@ parse_add_args() {
   [ -n "$JOB_KIND" ] || usage
   # Exactly one of --at, --every and --on-demand
   [ $(( $([ -n "$JOB_TIME" ] && echo 1 || echo 0) + $([ -n "$JOB_EVERY" ] && echo 1 || echo 0) + ON_DEMAND )) -eq 1 ] || usage
-  [ "$ON_DEMAND" -eq 1 ] && JOB_DAYS=
+  # An on-demand job has no time for --days to apply to
+  if [ "$ON_DEMAND" -eq 1 ]; then
+    [ "$JOB_DAYS" = daily ] || usage
+    JOB_DAYS=
+  fi
   case "$JOB_EVERY" in
     "") ;;
     *[!0-9]* | 0) print_error "--every takes minutes"; exit 1 ;;
@@ -410,7 +414,8 @@ run_job_body() {
   # Run from the installed binary, never a copy: macOS keys the ~/Documents permission to the executable's path,
   # so a copy at a new path waits on a permission prompt nobody answers. The job itself never updates claude
   # (DISABLE_AUTOUPDATER): an update replaces the binary in place, and a run whose executable is replaced
-  # mid-way loses that permission ("Operation not permitted"). `claude-update` updates once a day instead.
+  # mid-way loses that permission ("Operation not permitted"). Update claude once a day instead, never from inside
+  # a long-lived session.
   export DISABLE_AUTOUPDATER=1
   claude "${args[@]}" 2>&1 | tee "$output"
   status=${PIPESTATUS[0]}
@@ -578,11 +583,12 @@ schedule_command_logs() {
 schedule_command_check() {
   local code waited=0
   require_job "$1"
+  refuse_if_running "$1" check
   if ! is_loaded "$1"; then
     print_error "'$1' is not loaded in launchd (disabled, or testing mode)"
     exit 1
   fi
-  launchctl kickstart -k "gui/$(id -u)/$(job_label "$1")" || exit 1
+  launchctl kickstart "gui/$(id -u)/$(job_label "$1")" || exit 1
   # A blocked start fails within a second; a started job keeps running or finishes with its own code.
   while [ "$waited" -lt 20 ]; do
     sleep 1
@@ -629,6 +635,7 @@ schedule_command_enable() {
 
 schedule_command_disable() {
   require_job "$1"
+  refuse_if_running "$1" disable
   load_job "$1"
   JOB_ENABLED=0
   write_job "$1"
@@ -639,6 +646,7 @@ schedule_command_disable() {
 
 schedule_command_remove() {
   require_job "$1"
+  refuse_if_running "$1" remove
   launch_unload "$1"
   rm -f "$(job_file "$1")" "$(last_file "$1")" "$(plist_file "$1")" "$(again_file "$1")"
   rm -rf "$(log_dir "$1")" "$(lock_dir "$1")"
@@ -663,16 +671,25 @@ job_running() {
   [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null
 }
 
+# Unloading or restarting the agent of a running job would stop the run halfway.
+refuse_if_running() {
+  job_running "$1" || return 0
+  print_error "'$1' is running; $2 it after this run ends (see 'kings schedule logs $1')"
+  exit 1
+}
+
 # The settings that decide what runs and when, normalized (time, order of the days), so equal jobs compare equal.
 job_signature() {
-  local when
+  local when days
   if [ -n "$JOB_EVERY" ]; then
     when="every $JOB_EVERY"
   elif [ -z "$JOB_TIME" ]; then
     when="on demand"
   else
     parse_time "$JOB_TIME"
-    when="$HOUR:$MINUTE $(weekday_numbers "$JOB_DAYS" | sort | tr '\n' ',')"
+    # Captured before sorting: inside a pipeline an invalid day would only fail the pipeline's subshell
+    days="$(weekday_numbers "$JOB_DAYS")" || return 1
+    when="$HOUR:$MINUTE $(printf '%s\n' "$days" | sort | tr '\n' ',')"
   fi
   printf '%s\n' "$when" "$JOB_KIND" "$JOB_COMMAND" "$JOB_PROMPT" "$JOB_MODEL" "$JOB_PERMISSION" "$JOB_CLAUDE_ARGS" \
     "$JOB_WORKDIR" "${JOB_TIMEOUT:-0}" "$JOB_ENABLED" "$JOB_NOTIFY" "$JOB_ON_START" "$JOB_ON_FINISH" "${JOB_RETRY:-1}"
@@ -728,13 +745,9 @@ sync_job() {
   fi
 }
 
-# Makes the local jobs match the source. Contract of the KINGS_SCHEDULE_SOURCE command:
-#   <source> jobs <dir>         writes one <name>.env per job into <dir>, in the format write_job uses
-#                               (JOB_PATH and JOB_MANAGED excluded); a non-zero exit means "unreachable"
-#   <source> enabled <name>     prints 1 or 0 — checked before every scheduled run of a managed job
-#   <source> result <name> <ok|failed> <time> <seconds>   after every run of a managed job
-# Only jobs the source manages are changed or removed; jobs added by hand stay untouched. When the
-# source can't be read, the last synced state stays in force.
+# Makes the local jobs match the source (its contract: README, "Jobs from a source"). Only jobs the source
+# manages are changed or removed; jobs added by hand stay untouched. When the source can't be read, the last
+# synced state stays in force.
 schedule_command_sync() {
   local incoming file name managed=0
   SYNC_DRY=0 SYNC_CHANGES=0
