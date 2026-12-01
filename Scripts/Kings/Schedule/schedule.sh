@@ -1,5 +1,5 @@
 #!/bin/bash
-# `kings schedule add|list|run|trigger|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
+# `kings schedule add|list|run|trigger|resume|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
 # time of day (or every N minutes) through launchd, so they fire with every terminal closed. A job is either a
 # shell command (`--script`) or a headless Claude Code prompt (`--ai`). An `--on-demand` job has no time: it runs
 # when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run.
@@ -11,6 +11,10 @@
 # macOS (TCC) blocks launchd jobs from reading ~/Documents, ~/Desktop and ~/Downloads unless
 # /bin/bash has Full Disk Access. `add` warns when the scripts live there and `check` proves the
 # job starts under launchd; granting the access is a manual step in System Settings.
+#
+# An --ai run that stops on the plan's usage limit is paused, not failed: the finish hook gets KINGS_JOB_STATUS=paused,
+# and `resume` (by hand, or a one-shot launchd agent at the reset time the limit message gives) runs the job again
+# with the same KINGS_JOB_REF and KINGS_RESUME=1, so the job continues its run instead of starting over.
 #
 # KINGS_SCHEDULE_SOURCE (config.env) names a command that keeps the jobs somewhere else, e.g. a table a
 # layer reads; `sync` makes the local jobs match it. The source's contract is in the README ("Jobs from a source").
@@ -32,7 +36,7 @@ RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
 
 usage() {
   print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
-  print_error "       kings schedule list | run <name> | trigger <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
+  print_error "       kings schedule list | run <name> | trigger <name> | resume <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
   print_error "       kings schedule sync [--dry-run] | export"
   exit 1
 }
@@ -58,9 +62,13 @@ job_file() { printf '%s/%s.env' "$SCHEDULE_DIR" "$1"; }
 last_file() { printf '%s/%s.last' "$SCHEDULE_DIR" "$1"; }
 lock_dir() { printf '%s/%s.lock' "$SCHEDULE_DIR" "$1"; }
 again_file() { printf '%s/%s.again' "$SCHEDULE_DIR" "$1"; }
+paused_file() { printf '%s/%s.paused' "$SCHEDULE_DIR" "$1"; }
+resume_file() { printf '%s/%s.resume' "$SCHEDULE_DIR" "$1"; }
 log_dir() { printf '%s/logs/%s' "$SCHEDULE_DIR" "$1"; }
 job_label() { printf '%s.%s' "$LABEL_PREFIX" "$1"; }
 plist_file() { printf '%s/%s.plist' "$AGENTS_DIR" "$(job_label "$1")"; }
+resume_label() { printf '%s.%s.resume' "$LABEL_PREFIX" "$1"; }
+resume_plist() { printf '%s/%s.plist' "$AGENTS_DIR" "$(resume_label "$1")"; }
 
 # Sets HOUR and MINUTE from "H:MM" / "HH:MM"; anything else is an error.
 parse_time() {
@@ -339,7 +347,7 @@ schedule_command_add() {
 }
 
 schedule_command_list() {
-  local file name last_status last_at state
+  local file name last_status last_at state at
   printf '%-22s %-16s %-7s %-6s %s\n' NAME WHEN KIND STATE LAST
   for file in "$SCHEDULE_DIR"/*.env; do
     [ -f "$file" ] || continue
@@ -353,6 +361,8 @@ schedule_command_list() {
     last_status="never"
     if [ -f "$(last_file "$name")" ]; then
       last_status="$(sed -n 's/^STATUS=//p' "$(last_file "$name")") $(sed -n 's/^AT=//p' "$(last_file "$name")")"
+      at="$(sed -n 's/^RESUME_AT=//p' "$(paused_file "$name")" 2> /dev/null)"
+      [ -n "$at" ] && last_status="$last_status, resumes $at"
     elif [ "$(launchd_exit_code "$name")" = "126" ]; then
       last_status="blocked by macOS (kings schedule check $name)"
     fi
@@ -415,6 +425,11 @@ run_job_body() {
   case "$prompt" in
     @*) prompt="$(cat "${prompt#@}")" || return 1 ;;
   esac
+  if [ "${KINGS_RESUME:-0}" = 1 ]; then
+    prompt="KINGS_RESUME=1: this run resumes a run of this job that stopped midway (same KINGS_JOB_REF). Continue that run from where it stopped, as the instructions below say for a resumed run; never start it over.
+
+$prompt"
+  fi
   # Headless Claude stops background agents 10 minutes after its last turn; 0 waits for them, and the job's own timeout is the bound.
   export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
   local args=(-p "$prompt" --model "$JOB_MODEL")
@@ -465,8 +480,71 @@ run_job_hook() {
   [ -n "$hook" ] || return 0
   out="$(cd "$JOB_WORKDIR" && PATH="$JOB_PATH" KINGS_JOB_NAME="$JOB_NAME" KINGS_JOB_STATUS="$2" \
     KINGS_JOB_EXIT="${3:-}" KINGS_JOB_LOG="$logfile" KINGS_JOB_REF="${KINGS_JOB_REF:-}" \
-    /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1)" || log "schedule $JOB_NAME: hook failed: $hook"
+    KINGS_JOB_RESUME_AT="${KINGS_JOB_RESUME_AT:-}" /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1)" || log "schedule $JOB_NAME: hook failed: $hook"
   printf '%s' "$out"
+}
+
+# Claude Code ends a run that used up the plan with "You've hit your 5-hour limit · resets 3:50pm (America/Sao_Paulo)".
+# Fails when the log has no such line; otherwise prints the reset as HH:MM when it is a time of day (assumed in
+# the Mac's time zone), or nothing when it is a date ("resets Dec 3, 9am": a weekly limit, resumed by hand).
+usage_limit_reset() {
+  local line re='resets ([0-9]{1,2})(:([0-9]{2}))?(am|pm)' hour
+  line="$(grep -E "^You've hit your .*limit" "$1" | tail -1)"
+  [ -n "$line" ] || return 1
+  [[ "$line" =~ $re ]] || return 0
+  hour=$((10#${BASH_REMATCH[1]} % 12))
+  [ "${BASH_REMATCH[4]}" = pm ] && hour=$((hour + 12))
+  printf '%02d:%s' "$hour" "${BASH_REMATCH[3]:-00}"
+}
+
+# A one-shot launchd agent that calls `kings schedule resume <name>` at HH:MM. launchd repeats a calendar
+# trigger daily, so the resumed run removes it (drop_resume_agent) as soon as it starts.
+schedule_resume_agent() {
+  local name="$1" plist
+  plist="$(resume_plist "$name")"
+  HOUR="$((10#${2%%:*}))" MINUTE="$((10#${2##*:}))"
+  mkdir -p "$AGENTS_DIR"
+  {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n'
+    printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    printf '<plist version="1.0">\n<dict>\n'
+    printf '  <key>Label</key><string>%s</string>\n' "$(resume_label "$name")"
+    printf '  <key>ProgramArguments</key>\n  <array>\n'
+    printf '    <string>/bin/bash</string>\n    <string>%s</string>\n' "$(xml_escape "$MAIN_SH")"
+    printf '    <string>schedule</string>\n    <string>resume</string>\n    <string>%s</string>\n' "$name"
+    printf '  </array>\n'
+    printf '  <key>EnvironmentVariables</key>\n  <dict>\n'
+    printf '    <key>HOME</key><string>%s</string>\n' "$(xml_escape "$HOME")"
+    printf '    <key>KINGS_HOME</key><string>%s</string>\n' "$(xml_escape "$KINGS_HOME")"
+    printf '    <key>PATH</key><string>%s</string>\n' "$(xml_escape "$JOB_PATH")"
+    printf '  </dict>\n'
+    printf '  <key>StartCalendarInterval</key>\n'
+    calendar_entry ""
+    printf '  <key>StandardOutPath</key><string>%s/launchd.log</string>\n' "$(xml_escape "$(log_dir "$name")")"
+    printf '  <key>StandardErrorPath</key><string>%s/launchd.log</string>\n' "$(xml_escape "$(log_dir "$name")")"
+    printf '</dict>\n</plist>\n'
+  } > "$plist"
+  plutil -lint "$plist" > /dev/null || return 1
+  [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ] && return 0
+  launchctl bootout "gui/$(id -u)/$(resume_label "$name")" > /dev/null 2>&1
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+}
+
+drop_resume_agent() {
+  [ -f "$(resume_plist "$1")" ] || return 0
+  [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ] || launchctl bootout "gui/$(id -u)/$(resume_label "$1")" > /dev/null 2>&1
+  rm -f "$(resume_plist "$1")"
+}
+
+# Five minutes after the reset, so the plan is back for sure. A reset that just passed resumes in two minutes; one
+# hours "behind" is after midnight, and the agent's calendar trigger already fires at its next occurrence.
+resume_time() {
+  local at now
+  at="$(date -j -f '%H:%M:%S' "$1:00" +%s 2> /dev/null)" || return 1
+  at=$((at + 300))
+  now="$(date +%s)"
+  [ "$at" -le $((now + 60)) ] && [ "$at" -gt $((now - 3600)) ] && at=$((now + 120))
+  date -r "$at" +%H:%M
 }
 
 # Keeps the newest $KEEP_LOGS run logs of a job.
@@ -477,7 +555,7 @@ prune_logs() {
 }
 
 schedule_command_run() {
-  local scheduled=0 logfile started status
+  local scheduled=0 logfile started status reset="" result
   JOB_NAME="$1"
   [ "$2" = "--scheduled" ] && scheduled=1
   require_job "$JOB_NAME"
@@ -495,9 +573,22 @@ schedule_command_run() {
   logfile="$(log_dir "$JOB_NAME")/run-$(date +%Y%m%d-%H%M%S).log"
   started="$(date +%s)"
   print_info "Running '$JOB_NAME' ($JOB_KIND); log: $logfile"
-  # The start hook's last line (e.g. a report page id) reaches the job and the finish hook as KINGS_JOB_REF.
-  KINGS_JOB_REF="$(run_job_hook "$JOB_ON_START" running)"
-  export KINGS_JOB_REF
+  drop_resume_agent "$JOB_NAME"
+  KINGS_RESUME=0
+  if [ -f "$(resume_file "$JOB_NAME")" ] && [ -f "$(paused_file "$JOB_NAME")" ]; then
+    # Resuming: the start hook gets the paused run's ref and may answer another; nothing means the same one.
+    KINGS_RESUME=1
+    KINGS_JOB_REF="$(sed -n 's/^REF=//p' "$(paused_file "$JOB_NAME")")"
+    export KINGS_JOB_REF
+    KINGS_JOB_REF="$(run_job_hook "$JOB_ON_START" resuming)"
+    [ -n "$KINGS_JOB_REF" ] || KINGS_JOB_REF="$(sed -n 's/^REF=//p' "$(paused_file "$JOB_NAME")")"
+  else
+    # The start hook's last line (e.g. a report page id) reaches the job and the finish hook as KINGS_JOB_REF.
+    KINGS_JOB_REF="$(run_job_hook "$JOB_ON_START" running)"
+  fi
+  # A new run supersedes a paused one, and a resumed run owns the pause from here on.
+  rm -f "$(resume_file "$JOB_NAME")" "$(paused_file "$JOB_NAME")"
+  export KINGS_JOB_REF KINGS_RESUME
   {
     printf '== %s %s\n' "$JOB_NAME" "$(date '+%Y-%m-%d %H:%M:%S')"
     run_with_timeout "${JOB_TIMEOUT:-0}" run_job_body
@@ -506,7 +597,9 @@ schedule_command_run() {
   # Most scheduled failures are a service down for a moment (an API's 502), so the run is tried once more after
   # a pause. Not after a timeout, which would hold the job for another full timeout, nor for a job that isn't
   # safe to run twice (--no-retry).
-  if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$scheduled" -eq 1 ] && [ "$JOB_RETRY" != 0 ]; then
+  # A usage limit is not a service down for a moment: the run waits for the reset instead (paused below).
+  if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$scheduled" -eq 1 ] && [ "$JOB_RETRY" != 0 ] \
+    && ! usage_limit_reset "$logfile" > /dev/null; then
     {
       printf '== failed (exit %s); retrying in %ss\n' "$status" "$RETRY_DELAY"
       sleep "$RETRY_DELAY"
@@ -515,9 +608,27 @@ schedule_command_run() {
     } >> "$logfile" 2>&1
     status=$?
   fi
-  run_job_hook "$JOB_ON_FINISH" "$([ "$status" -eq 0 ] && printf ok || printf failed)" "$status" > /dev/null
-  record_result "$status" "$started" "$logfile"
+  result="$([ "$status" -eq 0 ] && printf ok || printf failed)"
+  if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$JOB_KIND" = ai ] && reset="$(usage_limit_reset "$logfile")"; then
+    result=paused
+    KINGS_JOB_RESUME_AT="$([ -n "$reset" ] && resume_time "$reset")"
+    if [ -n "$KINGS_JOB_RESUME_AT" ] && ! schedule_resume_agent "$JOB_NAME" "$KINGS_JOB_RESUME_AT" >> "$logfile" 2>&1; then
+      KINGS_JOB_RESUME_AT=""
+    fi
+    printf 'REF=%s\nAT=%s\nRESUME_AT=%s\n' "$KINGS_JOB_REF" "$(date '+%Y-%m-%d %H:%M')" "$KINGS_JOB_RESUME_AT" \
+      > "$(paused_file "$JOB_NAME")"
+    export KINGS_JOB_RESUME_AT
+  fi
+  run_job_hook "$JOB_ON_FINISH" "$result" "$status" > /dev/null
+  record_result "$status" "$started" "$logfile" "$result"
   prune_logs "$JOB_NAME"
+  if [ "$result" = paused ]; then
+    print_warn "'$JOB_NAME' paused on the usage limit; $([ -n "$KINGS_JOB_RESUME_AT" ] && printf 'resumes at %s' "$KINGS_JOB_RESUME_AT" || printf "resume it with 'kings schedule resume %s'" "$JOB_NAME")"
+    notify_banner "Kings schedule" "$JOB_NAME paused (usage limit). $([ -n "$KINGS_JOB_RESUME_AT" ] && printf 'Resumes at %s' "$KINGS_JOB_RESUME_AT" || printf 'kings schedule resume %s' "$JOB_NAME")"
+    # A trigger that came meanwhile would start a new run over the paused one; the resume covers it.
+    rm -f "$(again_file "$JOB_NAME")"
+    exit 0
+  fi
   if [ "$status" -ne 0 ]; then
     print_error "'$JOB_NAME' failed (exit $status); see 'kings schedule logs $JOB_NAME'"
     [ "$scheduled" -eq 1 ] && notify_banner "Kings schedule" "$JOB_NAME failed (exit $status). kings schedule logs $JOB_NAME"
@@ -557,6 +668,11 @@ schedule_command_trigger() {
     print_info "'$1' is running; it runs again when this run ends"
     return 0
   fi
+  start_through_launchd "$1"
+}
+
+# What a scheduled start does, now: launchd runs the job detached from the caller, with its log and hooks.
+start_through_launchd() {
   if [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ]; then
     # Testing mode has no launchd: a detached process stands in for it
     nohup /bin/bash "$MAIN_SH" schedule run "$1" --scheduled > /dev/null 2>&1 &
@@ -567,17 +683,33 @@ schedule_command_trigger() {
   print_success "Started '$1' (see 'kings schedule logs $1')"
 }
 
-# Stores the outcome of the last run, shown by `list`.
+# Starts a paused run again through launchd, with its ref (see the header). The one-shot agent calls it at the
+# reset time; by hand it serves a limit with no time of day, or a resume before the agent fires.
+schedule_command_resume() {
+  require_job "$1"
+  load_job "$1"
+  if [ ! -f "$(paused_file "$1")" ]; then
+    drop_resume_agent "$1"
+    print_warn "'$1' has no paused run to resume"
+    exit 0
+  fi
+  refuse_if_running "$1" resume
+  touch "$(resume_file "$1")"
+  start_through_launchd "$1"
+}
+
+# Stores the outcome of the last run (ok, failed or paused), shown by `list`.
 record_result() {
+  local result="${4:-$([ "$1" -eq 0 ] && printf ok || printf failed)}"
   {
-    printf 'STATUS=%s\n' "$([ "$1" -eq 0 ] && printf ok || printf failed)"
+    printf 'STATUS=%s\n' "$result"
     printf 'AT=%s\n' "$(date '+%Y-%m-%d %H:%M')"
     printf 'EXIT=%s\n' "$1"
     printf 'SECONDS=%s\n' "$(($(date +%s) - $2))"
     printf 'LOG=%s\n' "$3"
   } > "$(last_file "$JOB_NAME")"
   # The source shows the outcome too; a source that can't be reached never fails the run.
-  [ "$JOB_MANAGED" = 1 ] && source_call result "$JOB_NAME" "$([ "$1" -eq 0 ] && printf ok || printf failed)" \
+  [ "$JOB_MANAGED" = 1 ] && source_call result "$JOB_NAME" "$result" \
     "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$(($(date +%s) - $2))" >> "$3" 2>&1
   return 0
 }
@@ -667,7 +799,9 @@ schedule_command_remove() {
   require_job "$1"
   refuse_if_running "$1" remove
   launch_unload "$1"
-  rm -f "$(job_file "$1")" "$(last_file "$1")" "$(plist_file "$1")" "$(again_file "$1")"
+  drop_resume_agent "$1"
+  rm -f "$(job_file "$1")" "$(last_file "$1")" "$(plist_file "$1")" "$(again_file "$1")" \
+    "$(paused_file "$1")" "$(resume_file "$1")"
   rm -rf "$(log_dir "$1")" "$(lock_dir "$1")"
   print_success "Removed '$1'"
 }
@@ -851,6 +985,7 @@ case "$1" in
   list) schedule_command_list ;;
   run) [ -n "$2" ] || usage; shift; schedule_command_run "$@" ;;
   trigger) [ -n "$2" ] || usage; schedule_command_trigger "$2" ;;
+  resume) [ -n "$2" ] || usage; schedule_command_resume "$2" ;;
   logs) [ -n "$2" ] || usage; shift; schedule_command_logs "$@" ;;
   check) [ -n "$2" ] || usage; schedule_command_check "$2" ;;
   enable) [ -n "$2" ] || usage; schedule_command_enable "$2" ;;
