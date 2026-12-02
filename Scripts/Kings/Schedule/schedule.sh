@@ -33,6 +33,9 @@ LABEL_PREFIX="com.kings.schedule"
 MAIN_SH="$KINGS_ROOT/Scripts/main.sh"
 KEEP_LOGS=30
 RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
+# How often a running --ai job's log is checked for the usage-limit line, and how long Claude gets to exit by itself
+LIMIT_POLL="${KINGS_SCHEDULE_LIMIT_POLL:-60}"
+LIMIT_GRACE="${KINGS_SCHEDULE_LIMIT_GRACE:-60}"
 
 usage() {
   print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
@@ -387,28 +390,47 @@ acquire_job_lock() {
   trap 'rm -rf "$(lock_dir "$JOB_NAME")"' EXIT
 }
 
-# Runs the command in the background and kills it when the timeout passes (exit 124).
+# Stops a run: the job's own processes first, then the shell that runs them.
+stop_run() {
+  pkill -TERM -P "$1" 2> /dev/null
+  kill -TERM "$1" 2> /dev/null
+}
+
+# Runs the command in the background and stops it when the timeout passes (exit 124) or, on an --ai job, a
+# little after Claude prints the usage-limit line into $logfile: headless Claude keeps waiting for background
+# agents the limit already stopped, so without this the run hangs until the timeout. Only the timer's own stop
+# is a timeout; any other stop keeps its status, so a run stopped on the limit (by this or by hand) is paused.
 run_with_timeout() {
-  local seconds="$1" pid watchdog status
+  local seconds="$1" pid timer="" watcher="" status fired
   shift
-  if [ "$seconds" -eq 0 ]; then
-    "$@"
-    return
-  fi
+  fired="$(mktemp -u)"
   "$@" &
   pid=$!
-  (
-    sleep "$seconds"
-    pkill -TERM -P "$pid" 2> /dev/null
-    kill -TERM "$pid" 2> /dev/null
-  ) &
-  watchdog=$!
+  if [ "$seconds" -gt 0 ]; then
+    (
+      sleep "$seconds"
+      touch "$fired"
+      stop_run "$pid"
+    ) &
+    timer=$!
+  fi
+  if [ "$JOB_KIND" = ai ]; then
+    (
+      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL"; done
+      sleep "$LIMIT_GRACE"
+      stop_run "$pid"
+    ) &
+    watcher=$!
+  fi
   wait "$pid"
   status=$?
-  kill "$watchdog" 2> /dev/null
-  wait "$watchdog" 2> /dev/null
-  # 143 = killed by the watchdog's TERM
-  [ "$status" -eq 143 ] && status=124
+  for w in $timer $watcher; do
+    pkill -P "$w" 2> /dev/null
+    kill "$w" 2> /dev/null
+    wait "$w" 2> /dev/null
+  done
+  [ -f "$fired" ] && status=124
+  rm -f "$fired"
   return "$status"
 }
 
