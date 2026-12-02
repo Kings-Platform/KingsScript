@@ -59,6 +59,9 @@ start_session() {
     SESSION_ID="$(uuidgen | tr 'A-Z' 'a-z')"
     printf -v cmd 'env DISABLE_AUTOUPDATER=1 claude --session-id %q --remote-control %q' "$SESSION_ID" "$NAME"
   fi
+  # The command changes directory itself: a long-running tmux server has been seen to ignore -c, leaving the
+  # pane in a directory Claude refuses to start from.
+  printf -v cmd 'cd %q && %s' "$DIR" "$cmd"
   tmux new-session -d -s "$(session_id)" -c "$DIR" "$cmd"
 }
 
