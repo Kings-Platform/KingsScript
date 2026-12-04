@@ -16,6 +16,8 @@ CONFIG = os.path.join(KINGS_HOME, "robot.json")
 WIFI = os.path.join(HERE, "..", "..", "Network", "Wifi", "wifi.sh")
 # Set on the copy of this command that `kings wifi run` starts, so it doesn't wrap itself again.
 ON_NETWORK = "KINGS_ROBOT_ON_NETWORK"
+CLEANING_SETTINGS = ("suction", "water", "y-mop")
+SETTINGS = (*CLEANING_SETTINGS, "dnd", "resume-after-charge", "volume")
 
 
 def fail(message):
@@ -123,13 +125,39 @@ def send(device, command):
         fail(f"Command sent and refused: {answer['Error']}")
 
 
-def wait_for(device, condition, seconds=30):
+def wait_for(device, condition, seconds=30, stage="after the command was sent"):
     deadline = time.time() + seconds
     while time.time() < deadline:
         time.sleep(3)
-        if condition(read_status(device, "after the command was sent")):
+        if condition(read_status(device, stage)):
             return True
     return False
+
+
+def requested_settings(args):
+    """The settings given on the command line, as {name: typed value}."""
+    given = {name: getattr(args, name.replace("-", "_"), None) for name in SETTINGS}
+    return {name: value for name, value in given.items() if value is not None}
+
+
+def setting_arguments(settings):
+    return [part for name, value in settings.items() for part in (f"--{name}", value)]
+
+
+def check_settings(device_id, robot, settings):
+    for name, value in settings.items():
+        accepted = MODELS[robot["model"]].settings.get(name)
+        if not accepted or value not in accepted[1]:
+            fail(f"{label(device_id, robot)} doesn't take --{name} {value}")
+
+
+def apply_settings(device, model, settings):
+    """Writes each setting and reads it back: the robot can ignore a value without saying so."""
+    for name, value in settings.items():
+        dp, values = model.settings[name]
+        device.set_value(dp, values[value])
+        if not wait_for(device, lambda dps: dps.get(dp) == values[value], 12, "after changing a setting"):
+            fail(f"The robot did not take --{name} {value}; nothing else was sent")
 
 
 def run_on_network(device_id, robot, arguments):
@@ -141,13 +169,14 @@ def run_on_network(device_id, robot, arguments):
     return subprocess.run(command, env={**os.environ, ON_NETWORK: "1"}).returncode
 
 
-def clean(robots, device_id, numbers, names, passes):
+def clean(robots, device_id, numbers, names, passes, settings):
     robot = robots[device_id]
     model = MODELS[robot["model"]]
     device = connect(device_id, robot)
     status = read_status(device, "before sending anything")
     if status.get(model.fault_dp):
         fail(f"{label(device_id, robot)} reports fault {status[model.fault_dp]}")
+    apply_settings(device, model, settings)
     send(device, model.clean_command(numbers, passes))
     if not wait_for(device, lambda dps: dps.get(model.status_dp) == model.room_cleaning_status):
         fail("Command sent, but the robot did not start the room cleaning")
@@ -157,8 +186,10 @@ def clean(robots, device_id, numbers, names, passes):
 def clean_rooms(robots, args):
     only = find_robot(robots, args.robot) if args.robot else None
     groups = resolve_rooms(robots, args.rooms, only)
+    settings = requested_settings(args)
     # Everything is checked before the first robot is told to move.
     for device_id in groups:
+        check_settings(device_id, robots[device_id], settings)
         robot = robots[device_id]
         if args.passes not in MODELS[robot["model"]].passes:
             fail(f"{label(device_id, robot)} doesn't take {args.passes} passes")
@@ -172,9 +203,10 @@ def clean_rooms(robots, args):
     for device_id, numbers in groups.items():
         names = [name for name in args.rooms if device_id in resolve_rooms(robots, [name], only)]
         try:
-            code = run_on_network(device_id, robots[device_id], ["clean", *names, "--passes", str(args.passes)])
+            code = run_on_network(device_id, robots[device_id], ["clean", *names, "--passes", str(args.passes),
+                                                                *setting_arguments(settings)])
             if code is None:
-                clean(robots, device_id, numbers, names, args.passes)
+                clean(robots, device_id, numbers, names, args.passes, settings)
                 code = 0
         except SystemExit as stop:
             # One robot failing doesn't keep the others from their rooms.
@@ -186,7 +218,12 @@ def clean_rooms(robots, args):
 def control(robots, args):
     device_id = pick_robot(robots, args.robot)
     robot = robots[device_id]
-    code = run_on_network(device_id, robot, [args.command])
+    settings = requested_settings(args)
+    if args.command == "set":
+        if not settings:
+            fail("Nothing to set (see kings robot set --help)")
+        check_settings(device_id, robot, settings)
+    code = run_on_network(device_id, robot, [args.command, *setting_arguments(settings)])
     if code is not None:
         return code
     model = MODELS[robot["model"]]
@@ -195,6 +232,13 @@ def control(robots, args):
     if args.command == "status":
         print(f"status\t{status.get(model.status_dp)}\nbattery\t{status.get(model.battery_dp)}%\n"
               f"fault\t{status.get(model.fault_dp)}")
+        for name, (dp, values) in model.settings.items():
+            current = next((typed for typed, sent in values.items() if sent == status.get(dp)), status.get(dp))
+            print(f"{name}\t{current}")
+        return 0
+    if args.command == "set":
+        apply_settings(device, model, settings)
+        print(f"{label(device_id, robot)}: {', '.join(f'{k}={v}' for k, v in settings.items())}")
         return 0
     send(device, getattr(model, f"{args.command}_command")())
     print(f"{label(device_id, robot)}: {args.command} sent")
@@ -209,8 +253,13 @@ def parse_arguments():
     clean_parser = commands.add_parser("clean", parents=[common], help="clean rooms, of one or more robots")
     clean_parser.add_argument("rooms", nargs="+")
     clean_parser.add_argument("--passes", type=int, default=1)
+    for name in CLEANING_SETTINGS:
+        clean_parser.add_argument(f"--{name}", help="changed before cleaning, and stays on the robot")
     clean_parser.add_argument("--dry-run", action="store_true", help="print the command without sending it")
-    for command in ("dock", "pause", "resume", "status", "rooms", "list"):
+    set_parser = commands.add_parser("set", parents=[common], help="change robot settings without cleaning")
+    for name in SETTINGS:
+        set_parser.add_argument(f"--{name}")
+    for command in ("dock", "pause", "resume", "locate", "status", "rooms", "list"):
         commands.add_parser(command, parents=[common])
     return parser.parse_args()
 

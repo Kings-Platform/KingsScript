@@ -12,6 +12,16 @@ class Smart700:
     passes = (1, 2)
     status_dp, battery_dp, fault_dp = "5", "6", "18"
     room_cleaning_status = "selectroom"
+    # Setting name -> data point and the accepted values, as typed -> as sent.
+    on_off = {"on": True, "off": False}
+    settings = {
+        "suction": ("14", {"quiet": "quiet", "normal": "normal", "strong": "strong"}),
+        "water": ("102", {"off": "0", "low": "1", "medium": "2", "high": "3"}),
+        "y-mop": ("113", on_off),
+        "dnd": ("107", on_off),
+        "resume-after-charge": ("110", on_off),
+        "volume": ("112", {str(level): level for level in range(0, 101)}),
+    }
 
     def frame(self, numbers, passes):
         """Header, payload length, payload and a checksum of the payload."""
@@ -29,7 +39,11 @@ class Smart700:
         return "2", False
 
     def resume_command(self):
-        return "2", True
+        # Turning data point 2 back on does nothing while paused.
+        return "101", True
+
+    def locate_command(self):
+        return "13", True
 
 
 MODELS = {"smart700": Smart700()}

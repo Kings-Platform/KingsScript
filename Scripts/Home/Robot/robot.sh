@@ -9,12 +9,12 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="$KINGS_HOME/venvs/robot"
 
 usage() {
-  print_error "Usage: kings robot clean <room...>|dock|pause|resume|status|rooms|list [--robot ID|ALIAS]"
+  print_error "Usage: kings robot clean <room...>|set|dock|pause|resume|locate|status|rooms|list [--robot ID|ALIAS]"
   exit 1
 }
 
 case "$1" in
-  clean | dock | pause | resume | status | rooms | list | -h | --help) ;;
+  clean | set | dock | pause | resume | locate | status | rooms | list | -h | --help) ;;
   *) usage ;;
 esac
 ensure_venv "$VENV" "$HERE/requirements.txt" robot

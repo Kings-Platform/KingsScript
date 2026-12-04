@@ -15,8 +15,23 @@ kings robot clean office living-room     # rooms of two robots: one command to e
 kings robot clean office --passes 2
 kings robot clean office --dry-run       # print the commands, send nothing
 kings robot pause | resume | dock        # --robot needed with more than one robot
-kings robot status | rooms | list
+kings robot status | rooms | list        # status includes the current settings
+kings robot clean office --suction normal --water low --y-mop off
+kings robot set --volume 3 --dnd off     # settings without cleaning
+kings robot locate                       # the robot beeps
 ```
+
+| Setting | Values |
+|---|---|
+| `--suction` | `quiet`, `normal`, `strong` |
+| `--water` (mopping) | `off`, `low`, `medium`, `high` |
+| `--y-mop` | `on`, `off` |
+| `--dnd`, `--resume-after-charge` (`set` only) | `on`, `off` |
+| `--volume` (`set` only) | `0`–`100` |
+
+A setting stays on the robot after the cleaning. Each one is read back: if the robot didn't take it, the
+command fails before it moves. `--water` was ignored in tests, probably because no mop was attached
+(not confirmed).
 
 `--robot` takes a device id or an alias. A room name found twice is refused, never guessed.
 
