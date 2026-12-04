@@ -12,7 +12,7 @@ class Smart700:
     passes = (1, 2)
     status_dp, battery_dp, fault_dp = "5", "6", "18"
     room_cleaning_status = "selectroom"
-    whole_map_status = "smart"
+    whole_map_status = "smart_clean"
     # Setting name -> data point and the accepted values, as typed -> as sent.
     on_off = {"on": True, "off": False}
     settings = {
