@@ -1,44 +1,60 @@
 # `kings robot`
 
-Controls a Tuya-based robot vacuum over the local network: no cloud, no app. Tested on the
-KaBuM! Smart 700 (Tuya product `pu5cpxucdrdrr21a`, protocol 3.3); other models use other data points.
+Controls Tuya-based robot vacuums over the local network: no cloud, no app.
+
+| Model in the config | Robot | Passes |
+|---|---|---|
+| `smart700` | KaBuM! Smart 700 (Tuya product `pu5cpxucdrdrr21a`, protocol 3.3) | 1, 2 |
+
+Another model uses other data points: it gets its own rules in [`models.py`](models.py), after its commands were
+seen working. An unknown model is refused before anything is sent.
 
 ```bash
-kings robot clean office                 # one room
-kings robot clean office bedroom         # several rooms
+kings robot clean office                 # the room says which robot
+kings robot clean office living-room     # rooms of two robots: one command to each
 kings robot clean office --passes 2
-kings robot clean office --dry-run       # print the command, send nothing
-kings robot pause | resume | dock
+kings robot clean office --dry-run       # print the commands, send nothing
+kings robot pause | resume | dock        # --robot needed with more than one robot
 kings robot status | rooms | list
 ```
 
-`--robot NAME` picks a robot other than the default.
+`--robot` takes a device id or an alias. A room name found twice is refused, never guessed.
 
 ## Setup
 
-`~/.kingsScripts/robot.json`:
+`~/.kingsScripts/robot.json`, keyed by device id. Names are aliases: rename them at will.
 
 ```json
 {
-  "default": "robot",
   "robots": {
-    "robot": {
-      "id": "<tuya device id>",
+    "<tuya device id>": {
+      "model": "smart700",
+      "aliases": ["white"],
       "ip": "<local ip — reserve it on the router>",
-      "version": 3.3,
-      "rooms": { "office": 2, "bedroom": 3 }
+      "network": "<Wi-Fi name, optional>",
+      "rooms": [
+        { "number": 2, "aliases": ["office"] },
+        { "number": 3, "aliases": ["bedroom", "main-bedroom"] }
+      ]
     }
   }
 }
 ```
 
-The local key goes to the Keychain as `ROBOT_<NAME>_KEY`:
+With `network`, commands that talk to the robot go through [`kings wifi run`](../../Network/Wifi/README.md).
+Case, accents and spaces don't matter in aliases.
+
+The local key goes to the Keychain as `ROBOT_<DEVICE ID IN CAPITALS>_KEY`:
 
 ```bash
-kings secret set ROBOT_ROBOT_KEY
+kings secret set ROBOT_<ID>_KEY
 ```
 
-The key changes when the robot is paired again, and so can the room numbers when the map is rebuilt.
+| Changed in the vendor app | Effect |
+|---|---|
+| Robot or room renamed | None |
+| Robot paired again | New key, maybe new id: commands fail until configured again |
+| Map rebuilt, switched or split | Room numbers may point elsewhere, **with no error**: check them |
 
 ## Room command
 
@@ -63,7 +79,7 @@ wire in base64. Sending the hex text itself hangs the robot's local service for 
 ## Schedule
 
 ```bash
-kings schedule add vacuum-office --at 14:00 --days weekdays --script "kings robot clean office"
+kings schedule add vacuum-office --at 14:00 --days weekdays --script "kings robot clean office" --no-retry
 ```
 
 The machine must be awake and reach the robot's network. A robot that doesn't answer or doesn't
