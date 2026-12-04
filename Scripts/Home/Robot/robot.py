@@ -31,15 +31,25 @@ def normalize(name):
     return "-".join(plain.lower().split())
 
 
-def load_robots():
-    """Robots keyed by device id; names are only aliases and can change at will."""
+def load_config():
     try:
         with open(CONFIG) as file:
-            robots = json.load(file).get("robots", {})
+            return json.load(file)
     except FileNotFoundError:
         fail(f"{CONFIG} not found (see the README of this command)")
     except ValueError as error:
         fail(f"{CONFIG} is not valid JSON: {error}")
+
+
+def expand_groups(config, names):
+    """A group name stands for its list of rooms."""
+    groups = {normalize(name): rooms for name, rooms in config.get("groups", {}).items()}
+    return [room for name in names for room in groups.get(normalize(name), [name])]
+
+
+def load_robots(config):
+    """Robots keyed by device id; names are only aliases and can change at will."""
+    robots = config.get("robots", {})
     for device_id, robot in robots.items():
         if robot.get("model") not in MODELS:
             fail(f"{label(device_id, robot)}: unsupported model {robot.get('model')} (known: {', '.join(MODELS)})")
@@ -266,7 +276,8 @@ def parse_arguments():
 
 def main():
     args = parse_arguments()
-    robots = load_robots()
+    config = load_config()
+    robots = load_robots(config)
     if args.command == "list":
         for device_id, robot in robots.items():
             print(f"{device_id}\t{robot['model']}\t{', '.join(robot.get('aliases', []))}")
@@ -277,8 +288,11 @@ def main():
             if only in (None, device_id):
                 for room in robot.get("rooms", []):
                     print(f"{label(device_id, robot)}\t{room['number']}\t{', '.join(room.get('aliases', []))}")
+        for group, rooms in config.get("groups", {}).items():
+            print(f"group\t{group}\t{', '.join(rooms)}")
         return 0
     if args.command == "clean":
+        args.rooms = expand_groups(config, args.rooms)
         return clean_rooms(robots, args)
     return control(robots, args)
 

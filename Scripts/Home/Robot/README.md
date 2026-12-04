@@ -56,6 +56,14 @@ command fails before it moves. `--water` was ignored in tests, probably because 
 }
 ```
 
+A group, next to `robots`, names a set of rooms (of one or more robots):
+
+```json
+{ "groups": { "floor": ["office", "bedroom"] }, "robots": { } }
+```
+
+`kings robot clean floor` cleans them all.
+
 With `network`, commands that talk to the robot go through [`kings wifi run`](../../Network/Wifi/README.md).
 Case, accents and spaces don't matter in aliases.
 
