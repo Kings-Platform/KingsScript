@@ -42,7 +42,8 @@ The key changes when the robot is paired again, and so can the room numbers when
 
 ## Room command
 
-Data point `105`, hex:
+Data point `105`, a raw type: the bytes below are what `--dry-run` prints in hex and what goes on the
+wire in base64. Sending the hex text itself hangs the robot's local service for minutes.
 
 | Bytes | Meaning |
 |---|---|
@@ -55,7 +56,7 @@ Data point `105`, hex:
 | `3b` | Sum of the payload, low byte |
 
 > [!NOTE]
-> Single room, one pass was captured from the vendor app. The order of "passes" and "number of
+> The bytes for a single room and one pass were captured from the vendor app. The order of "passes" and "number of
 > rooms" follows other Tuya vacuums and is not verified here with more than one room or pass.
 
 ## Schedule

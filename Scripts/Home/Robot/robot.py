@@ -1,6 +1,7 @@
 """`kings robot`: sends commands to a Tuya robot vacuum on the local network."""
 
 import argparse
+import base64
 import json
 import os
 import subprocess
@@ -131,7 +132,8 @@ def main():
     elif args.command == "clean":
         if status.get(DP_FAULT):
             fail(f"Robot reports fault {status[DP_FAULT]}")
-        send(device, DP_COMMAND, frame)
+        # A raw data point travels base64-encoded; hex text hangs the robot's local service.
+        send(device, DP_COMMAND, base64.b64encode(bytes.fromhex(frame)).decode())
         if not wait_for(device, lambda dps: dps.get(DP_STATUS) == "selectroom"):
             fail("Command sent, but the robot did not start the room cleaning")
         print(f"{name}: cleaning {', '.join(args.rooms)}")
