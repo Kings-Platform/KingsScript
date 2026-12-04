@@ -52,6 +52,9 @@ print_core_commands() {
 
   printf '\nMedia:\n'
   row "video-edit <inputs>... --name N" "Join clips, speed up, caption; fast-forward, mute, split"
+
+  printf '\nHome:\n'
+  row "robot clean <room...>|dock|status|..." "Control a Tuya robot vacuum on the local network"
 }
 
 # Each layer lists its own commands, under its name.
