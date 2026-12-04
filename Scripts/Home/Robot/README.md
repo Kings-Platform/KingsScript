@@ -56,8 +56,8 @@ wire in base64. Sending the hex text itself hangs the robot's local service for 
 | `3b` | Sum of the payload, low byte |
 
 > [!NOTE]
-> The bytes for a single room and one pass were captured from the vendor app. The order of "passes" and "number of
-> rooms" follows other Tuya vacuums and is not verified here with more than one room or pass.
+> One and two rooms with one pass match what the vendor app builds (two rooms: `aa05370102030542`).
+> More than one pass was not captured.
 
 ## Schedule
 
