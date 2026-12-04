@@ -135,6 +135,7 @@ kings layer add /path/to/some-layer
 | | [`site-icon <url>`](Scripts/Design/SiteIcon/site-icon.sh) | Saves the icon a site shows in the browser tab as a transparent PNG (`--size`, `--out`, `--name`; `--list` shows the candidates, `--source` picks one) |
 | [Mail](Scripts/Mail/Gmail/) | `mail send \| attachments \| auth \| status` | Sends Gmail messages with attachments (or leaves a draft) and downloads attachments, as the account in `config.env` — setup in its README |
 | [Media](Scripts/Media/Video/) | `video-edit <inputs>... --name N` | Joins clips in recording order, speeds them up (1.25x) and burns two-line captions transcribed locally — vertical 1080×1920 for Stories and Reels; `--fast` stretches, `--mute`, `--max-length` parts |
+| [Network](Scripts/Network/Wifi/) | `wifi status \| on \| off \| join \| run` | Wi-Fi power and network; `run` executes a command on a given network and restores the Wi-Fi |
 | [Home](Scripts/Home/Robot/) | `robot clean \| dock \| pause \| resume \| status \| rooms \| list` | Controls a Tuya robot vacuum on the local network, room by room — setup in its README |
 
 Exit codes: `0` success · `1` error · `124` timeout (`kings schedule`) · `127` unknown command.

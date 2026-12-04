@@ -53,6 +53,9 @@ print_core_commands() {
   printf '\nMedia:\n'
   row "video-edit <inputs>... --name N" "Join clips, speed up, caption; fast-forward, mute, split"
 
+  printf '\nNetwork:\n'
+  row "wifi status|on|off|join|run" "Wi-Fi power and network; run a command on a given one"
+
   printf '\nHome:\n'
   row "robot clean <room...>|dock|status|..." "Control a Tuya robot vacuum on the local network"
 }
