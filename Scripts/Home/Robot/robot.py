@@ -179,7 +179,7 @@ def run_on_network(device_id, robot, arguments):
     return subprocess.run(command, env={**os.environ, ON_NETWORK: "1"}).returncode
 
 
-def clean(robots, device_id, numbers, names, passes, settings):
+def start_cleaning(robots, device_id, command, expected_status, target, settings):
     robot = robots[device_id]
     model = MODELS[robot["model"]]
     device = connect(device_id, robot)
@@ -187,10 +187,30 @@ def clean(robots, device_id, numbers, names, passes, settings):
     if status.get(model.fault_dp):
         fail(f"{label(device_id, robot)} reports fault {status[model.fault_dp]}")
     apply_settings(device, model, settings)
-    send(device, model.clean_command(numbers, passes))
-    if not wait_for(device, lambda dps: dps.get(model.status_dp) == model.room_cleaning_status):
-        fail("Command sent, but the robot did not start the room cleaning")
-    print(f"{label(device_id, robot)}: cleaning {', '.join(names)}")
+    send(device, command)
+    if not wait_for(device, lambda dps: dps.get(model.status_dp) == expected_status):
+        fail(f"Command sent, but the robot did not start cleaning {target}")
+    print(f"{label(device_id, robot)}: cleaning {target}")
+
+
+def clean_whole_map(robots, args):
+    """Everything on the robot's current map, which is more than any room group."""
+    if args.rooms or args.passes != 1:
+        fail("--whole-map takes no rooms and no --passes")
+    device_id = pick_robot(robots, args.robot)
+    robot = robots[device_id]
+    model = MODELS[robot["model"]]
+    settings = requested_settings(args)
+    check_settings(device_id, robot, settings)
+    if args.dry_run:
+        dp, value = model.whole_map_command()
+        print(f"{label(device_id, robot)}\t{dp}={value}")
+        return 0
+    code = run_on_network(device_id, robot, ["clean", "--whole-map", *setting_arguments(settings)])
+    if code is None:
+        start_cleaning(robots, device_id, model.whole_map_command(), model.whole_map_status, "the whole map", settings)
+        code = 0
+    return code
 
 
 def clean_rooms(robots, args):
@@ -216,7 +236,9 @@ def clean_rooms(robots, args):
             code = run_on_network(device_id, robots[device_id], ["clean", *names, "--passes", str(args.passes),
                                                                 *setting_arguments(settings)])
             if code is None:
-                clean(robots, device_id, numbers, names, args.passes, settings)
+                model = MODELS[robots[device_id]["model"]]
+                start_cleaning(robots, device_id, model.clean_command(numbers, args.passes),
+                               model.room_cleaning_status, ", ".join(names), settings)
                 code = 0
         except SystemExit as stop:
             # One robot failing doesn't keep the others from their rooms.
@@ -260,8 +282,9 @@ def parse_arguments():
     common.add_argument("--robot", help="device id or alias; needed when there is more than one")
     parser = argparse.ArgumentParser(prog="kings robot")
     commands = parser.add_subparsers(dest="command", required=True)
-    clean_parser = commands.add_parser("clean", parents=[common], help="clean rooms, of one or more robots")
-    clean_parser.add_argument("rooms", nargs="+")
+    clean_parser = commands.add_parser("clean", parents=[common], help="clean rooms or the whole map")
+    clean_parser.add_argument("rooms", nargs="*")
+    clean_parser.add_argument("--whole-map", action="store_true", help="clean everything on the current map")
     clean_parser.add_argument("--passes", type=int, default=1)
     for name in CLEANING_SETTINGS:
         clean_parser.add_argument(f"--{name}", help="changed before cleaning, and stays on the robot")
@@ -292,6 +315,10 @@ def main():
             print(f"group\t{group}\t{', '.join(rooms)}")
         return 0
     if args.command == "clean":
+        if args.whole_map:
+            return clean_whole_map(robots, args)
+        if not args.rooms:
+            fail("Say which rooms, or use --whole-map")
         args.rooms = expand_groups(config, args.rooms)
         return clean_rooms(robots, args)
     return control(robots, args)

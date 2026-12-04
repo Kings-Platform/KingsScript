@@ -12,11 +12,12 @@ class Smart700:
     passes = (1, 2)
     status_dp, battery_dp, fault_dp = "5", "6", "18"
     room_cleaning_status = "selectroom"
+    whole_map_status = "smart"
     # Setting name -> data point and the accepted values, as typed -> as sent.
     on_off = {"on": True, "off": False}
     settings = {
         "suction": ("14", {"quiet": "quiet", "normal": "normal", "strong": "strong"}),
-        "water": ("102", {"off": "0", "low": "1", "medium": "2", "high": "3"}),
+        "water": ("102", {"off": "3", "low": "0", "medium": "1", "high": "2"}),
         "y-mop": ("113", on_off),
         "dnd": ("107", on_off),
         "resume-after-charge": ("110", on_off),
@@ -31,6 +32,9 @@ class Smart700:
     def clean_command(self, numbers, passes):
         # A raw data point travels base64-encoded; hex text hangs the robot's local service.
         return "105", base64.b64encode(self.frame(numbers, passes)).decode()
+
+    def whole_map_command(self):
+        return "3", "smart"
 
     def dock_command(self):
         return "3", "chargego"

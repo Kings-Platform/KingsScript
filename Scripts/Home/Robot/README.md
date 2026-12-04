@@ -13,12 +13,13 @@ seen working. An unknown model is refused before anything is sent.
 kings robot clean office                 # the room says which robot
 kings robot clean office living-room     # rooms of two robots: one command to each
 kings robot clean office --passes 2
+kings robot clean --whole-map            # everything on the current map, one pass
 kings robot clean office --dry-run       # print the commands, send nothing
 kings robot pause | resume | dock        # --robot needed with more than one robot
 kings robot status | rooms | list        # status includes the current settings
 kings robot clean office --suction normal --water low --y-mop off
 kings robot set --volume 3 --dnd off     # settings without cleaning
-kings robot locate                       # the robot beeps
+kings robot locate                       # unconfirmed, see below
 ```
 
 | Setting | Values |
@@ -30,8 +31,12 @@ kings robot locate                       # the robot beeps
 | `--volume` (`set` only) | `0`–`100` |
 
 A setting stays on the robot after the cleaning. Each one is read back: if the robot didn't take it, the
-command fails before it moves. `--water` was ignored in tests, probably because no mop was attached
-(not confirmed).
+command fails before it moves. Water values written without a mop attached were ignored in tests;
+writing them with a mop was not tried.
+
+> [!NOTE]
+> `locate` sends the same data point as the vendor app, but the robot answered it with an error over the local
+> network and no sound was confirmed.
 
 `--robot` takes a device id or an alias. A room name found twice is refused, never guessed.
 
@@ -98,6 +103,8 @@ wire in base64. Sending the hex text itself hangs the robot's local service for 
 > One and two rooms with one pass match what the vendor app builds (two rooms: `aa05370102030542`).
 > Two passes were run for real: the robot covers the room, then again across the first path.
 > Three passes were not tried.
+
+`--whole-map` sends data point `3` = `smart`, as the app's "Plan cleaning" does.
 
 ## Schedule
 

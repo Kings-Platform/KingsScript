@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="$KINGS_HOME/venvs/robot"
 
 usage() {
-  print_error "Usage: kings robot clean <room...>|set|dock|pause|resume|locate|status|rooms|list [--robot ID|ALIAS]"
+  print_error "Usage: kings robot clean <room...>|clean --whole-map|set|dock|pause|resume|locate|status|rooms|list [--robot ID|ALIAS]"
   exit 1
 }
 
