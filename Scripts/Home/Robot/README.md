@@ -57,7 +57,8 @@ wire in base64. Sending the hex text itself hangs the robot's local service for 
 
 > [!NOTE]
 > One and two rooms with one pass match what the vendor app builds (two rooms: `aa05370102030542`).
-> More than one pass was not captured.
+> Two passes were run for real: the robot covers the room, then again across the first path.
+> Three passes were not tried.
 
 ## Schedule
 
