@@ -154,6 +154,11 @@ def setting_arguments(settings):
     return [part for name, value in settings.items() for part in (f"--{name}", value)]
 
 
+def cleaning_settings(robot, args):
+    """The robot's configured defaults, overridden by what was typed."""
+    return {**robot.get("defaults", {}), **requested_settings(args)}
+
+
 def check_settings(device_id, robot, settings):
     for name, value in settings.items():
         accepted = MODELS[robot["model"]].settings.get(name)
@@ -200,7 +205,7 @@ def clean_whole_map(robots, args):
     device_id = pick_robot(robots, args.robot)
     robot = robots[device_id]
     model = MODELS[robot["model"]]
-    settings = requested_settings(args)
+    settings = cleaning_settings(robot, args)
     check_settings(device_id, robot, settings)
     if args.dry_run:
         dp, value = model.whole_map_command()
@@ -216,10 +221,9 @@ def clean_whole_map(robots, args):
 def clean_rooms(robots, args):
     only = find_robot(robots, args.robot) if args.robot else None
     groups = resolve_rooms(robots, args.rooms, only)
-    settings = requested_settings(args)
     # Everything is checked before the first robot is told to move.
     for device_id in groups:
-        check_settings(device_id, robots[device_id], settings)
+        check_settings(device_id, robots[device_id], cleaning_settings(robots[device_id], args))
         robot = robots[device_id]
         if args.passes not in MODELS[robot["model"]].passes:
             fail(f"{label(device_id, robot)} doesn't take {args.passes} passes")
@@ -232,6 +236,7 @@ def clean_rooms(robots, args):
     result = 0
     for device_id, numbers in groups.items():
         names = [name for name in args.rooms if device_id in resolve_rooms(robots, [name], only)]
+        settings = cleaning_settings(robots[device_id], args)
         try:
             code = run_on_network(device_id, robots[device_id], ["clean", *names, "--passes", str(args.passes),
                                                                 *setting_arguments(settings)])
