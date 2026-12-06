@@ -193,7 +193,9 @@ def start_cleaning(robots, device_id, command, expected_status, target, settings
         fail(f"{label(device_id, robot)} reports fault {status[model.fault_dp]}")
     apply_settings(device, model, settings)
     send(device, command)
-    if not wait_for(device, lambda dps: dps.get(model.status_dp) == expected_status):
+    started = (lambda dps: dps.get(model.status_dp) not in model.idle_statuses) if expected_status is None \
+        else (lambda dps: dps.get(model.status_dp) == expected_status)
+    if not wait_for(device, started):
         fail(f"Command sent, but the robot did not start cleaning {target}")
     print(f"{label(device_id, robot)}: cleaning {target}")
 
@@ -214,6 +216,35 @@ def clean_whole_map(robots, args):
     code = run_on_network(device_id, robot, ["clean", "--whole-map", *setting_arguments(settings)])
     if code is None:
         start_cleaning(robots, device_id, model.whole_map_command(), model.whole_map_status, "the whole map", settings)
+        code = 0
+    return code
+
+
+def clean_quadrant(robots, args):
+    """One quarter of a room: the rectangle saved for it in the config, repeated once per pass."""
+    if len(args.rooms) != 1 or args.quadrant not in (1, 2, 3, 4):
+        fail("--quadrant takes exactly one room and a number from 1 to 4")
+    only = find_robot(robots, args.robot) if args.robot else None
+    (device_id, numbers), = resolve_rooms(robots, args.rooms, only).items()
+    robot = robots[device_id]
+    model = MODELS[robot["model"]]
+    if args.passes not in model.passes:
+        fail(f"{label(device_id, robot)} doesn't take {args.passes} passes")
+    room = next(room for room in robot["rooms"] if room["number"] == numbers[0])
+    area = room.get("quadrants", {}).get(str(args.quadrant))
+    if not area:
+        fail(f"No quadrant {args.quadrant} saved for {args.rooms[0]}: map the quadrants first")
+    rectangles = [(area["x"][0], area["y"][0], area["x"][1], area["y"][1])] * args.passes
+    settings = cleaning_settings(robot, args)
+    check_settings(device_id, robot, settings)
+    if args.dry_run:
+        print(f"{label(device_id, robot)}\t{model.zone_frame(rectangles).hex()}")
+        return 0
+    code = run_on_network(device_id, robot, ["clean", args.rooms[0], "--quadrant", str(args.quadrant),
+                                             "--passes", str(args.passes), *setting_arguments(settings)])
+    if code is None:
+        start_cleaning(robots, device_id, model.zone_command(rectangles), None,
+                       f"quadrant {args.quadrant} of {args.rooms[0]}", settings)
         code = 0
     return code
 
@@ -290,6 +321,7 @@ def parse_arguments():
     clean_parser = commands.add_parser("clean", parents=[common], help="clean rooms or the whole map")
     clean_parser.add_argument("rooms", nargs="*")
     clean_parser.add_argument("--whole-map", action="store_true", help="clean everything on the current map")
+    clean_parser.add_argument("--quadrant", type=int, help="clean only this quarter (1 to 4) of the one room given")
     clean_parser.add_argument("--passes", type=int, default=1)
     for name in CLEANING_SETTINGS:
         clean_parser.add_argument(f"--{name}", help="changed before cleaning, and stays on the robot")
@@ -324,6 +356,8 @@ def main():
             return clean_whole_map(robots, args)
         if not args.rooms:
             fail("Say which rooms, or use --whole-map")
+        if args.quadrant:
+            return clean_quadrant(robots, args)
         args.rooms = expand_groups(config, args.rooms)
         return clean_rooms(robots, args)
     return control(robots, args)

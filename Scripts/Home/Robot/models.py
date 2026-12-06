@@ -3,6 +3,7 @@
 import base64
 
 ROOM_CLEAN = 0x37
+ZONE_CLEAN = 0x10
 
 
 class Smart700:
@@ -13,6 +14,8 @@ class Smart700:
     status_dp, battery_dp, fault_dp = "5", "6", "18"
     room_cleaning_status = "selectroom"
     whole_map_status = "smart_clean"
+    # The status a zone cleaning reports was not recorded: any status outside these means it started.
+    idle_statuses = ("charging", "charge_done", "to_charge")
     # Setting name -> data point and the accepted values, as typed -> as sent.
     on_off = {"on": True, "off": False}
     settings = {
@@ -32,6 +35,17 @@ class Smart700:
     def clean_command(self, numbers, passes):
         # A raw data point travels base64-encoded; hex text hangs the robot's local service.
         return "105", base64.b64encode(self.frame(numbers, passes)).decode()
+
+    def zone_frame(self, rectangles):
+        """Each rectangle is (x0, y0, x1, y1) in map units; its four corners go in the order the app sends."""
+        payload = bytes([ZONE_CLEAN, len(rectangles)])
+        for x0, y0, x1, y1 in rectangles:
+            for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0)):
+                payload += (x & 0xFFFF).to_bytes(2, "big") + (y & 0xFFFF).to_bytes(2, "big")
+        return bytes([0xAA, len(payload)]) + payload + bytes([sum(payload) & 0xFF])
+
+    def zone_command(self, rectangles):
+        return "105", base64.b64encode(self.zone_frame(rectangles)).decode()
 
     def whole_map_command(self):
         return "3", "smart"

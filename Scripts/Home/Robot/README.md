@@ -14,6 +14,7 @@ kings robot clean office                 # the room says which robot
 kings robot clean office living-room     # rooms of two robots: one command to each
 kings robot clean office --passes 2
 kings robot clean --whole-map            # everything on the current map, one pass
+kings robot clean office --quadrant 3    # one quarter of a room (1 top-left, 2 top-right, 3 bottom-left, 4 bottom-right)
 kings robot clean office --dry-run       # print the commands, send nothing
 kings robot pause | resume | dock        # --robot needed with more than one robot
 kings robot status | rooms | list        # status includes the current settings
@@ -53,7 +54,8 @@ writing them with a mop was not tried.
       "ip": "<local ip — reserve it on the router>",
       "network": "<Wi-Fi name, optional>",
       "rooms": [
-        { "number": 2, "aliases": ["office"] },
+        { "number": 2, "aliases": ["office"],
+          "quadrants": { "1": { "x": [-120, 265], "y": [-45, 370] } } },
         { "number": 3, "aliases": ["bedroom", "main-bedroom"] }
       ]
     }
@@ -109,6 +111,8 @@ wire in base64. Sending the hex text itself hangs the robot's local service for 
 > One and two rooms with one pass match what the vendor app builds (two rooms: `aa05370102030542`).
 > Two passes were run for real: the robot covers the room, then again across the first path.
 > Three passes were not tried.
+
+`--quadrant` cleans a rectangle instead of a room: data point `105`, command `10`, the number of areas and, per area, four corners (x, y as 16-bit two's complement, in the order the app sends). `--passes 2` sends the same rectangle twice. The rectangles live in the room's `quadrants` in the config, in the map's own units; they belong to one map, so they are measured again whenever the map is rebuilt. The frame matches the one the app builds; the status a zone cleaning reports was not recorded, so the command waits for any status that isn't charging, and the repeated rectangle was not run on the robot.
 
 `--whole-map` sends data point `3` = `smart`, as the app's "Plan cleaning" does.
 
