@@ -33,6 +33,7 @@ run_core_command() {
     site-icon) exec "$SCRIPTS_DIR/Design/SiteIcon/site-icon.sh" "$@" ;;
     mail) exec "$SCRIPTS_DIR/Mail/Gmail/mail.sh" "$@" ;;
     video-edit) exec "$SCRIPTS_DIR/Media/Video/video-edit.sh" "$@" ;;
+    chrome) exec "$SCRIPTS_DIR/Chrome/chrome.sh" "$@" ;;
   esac
 }
 
