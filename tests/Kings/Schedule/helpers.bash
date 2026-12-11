@@ -1,3 +1,4 @@
+#!/bin/bash
 # Shared by the schedule tests (Scripts/Kings/Schedule/schedule.sh): launchctl, plutil, osascript, claude,
 # security and sleep (in `check`) are fakes; KINGS_SCHEDULE_NO_LOAD=1 is the default, so only the tests
 # that prove the launchctl calls turn it off. The agents folder lives under the temp HOME.
