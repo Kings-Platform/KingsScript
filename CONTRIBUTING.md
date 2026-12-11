@@ -91,7 +91,8 @@ for f in $(find Scripts install templates -name '*.sh' -not -path '*/node_module
 ### CI
 
 Every PR to `main` runs the [`ci`](.github/workflows/ci.yml) workflow on Ubuntu and macOS, through
-the shared `scripts-ci` workflow of KingsActions:
+the shared `scripts-ci` workflow of KingsActions. After a merge, [`release`](.github/workflows/release.yml)
+runs the same workflow as its first box (`ci` → `release`, nothing to deploy), so a failing check never tags:
 
 | Check | What it does |
 |---|---|
