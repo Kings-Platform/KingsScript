@@ -48,6 +48,7 @@ Some commands need more — each one says so when it's missing:
 | Graphify | `graph` |
 | Node 20+ and `npm install --prefix Scripts/Design/Figma` | `fig-*` |
 | ImageMagick, plus Chrome or `rsvg-convert` for SVG icons | `site-icon` |
+| Node, `pnpm`, `jq` and an OpenDesign checkout | `open-design` |
 | `ffmpeg`, Python 3 on Apple silicon (MLX Whisper) | `video-edit` |
 
 ## Install
@@ -133,6 +134,7 @@ kings layer add /path/to/some-layer
 | [Design](Scripts/Design/Figma/) | `fig-parse <file.fig>` | Extracts layout, colors and text from a Figma file |
 | | `fig-check [file.fig]` | Regression check of `fig-parse` |
 | | [`site-icon <url>`](Scripts/Design/SiteIcon/site-icon.sh) | Saves the icon a site shows in the browser tab as a transparent PNG (`--size`, `--out`, `--name`; `--list` shows the candidates, `--source` picks one) |
+| | [`open-design <start\|stop\|status\|update\|run\|projects>`](Scripts/Design/OpenDesign/open-design.sh) | Drives a local OpenDesign checkout: `start [--web]` and `stop` the daemon (or web UI), `status` with how far the repo is behind origin, `update` (pull, install, rebuild the daemon, restart), `projects`, and `run --project <name\|id> --prompt <file>` which sends the prompt, waits for the agent and prints its reply and the files it wrote (`--conversation`, `--new-conversation`, `--timeout`) |
 | [Chrome](Scripts/Chrome/History/) | `chrome history-clean [--dry-run] [--quit]` | Removes chosen sites and subjects from Chrome's history on this Mac, from a pattern file you keep (`KINGS_HISTORY_PATTERNS`); the Google account's copy is not touched — details in its README |
 | [Mail](Scripts/Mail/Gmail/) | `mail send \| attachments \| auth \| status` | Sends Gmail messages with attachments (or leaves a draft) and downloads attachments, as the account in `config.env` — setup in its README |
 | [Media](Scripts/Media/Video/) | `video-edit <inputs>... --name N` | Joins clips in recording order, speeds them up (1.25x) and burns two-line captions transcribed locally — vertical 1080×1920 for Stories and Reels; `--fast` stretches, `--mute`, `--max-length` parts |
