@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    uses: Kings-Platform/KingsActions/.github/workflows/scripts-ci.yml@v2
+    with:
+      bash32-portable: true
+      forbid-echo-e: true
+      shebang: '^#!/bin/bash$'
+      shellcheck-severity: warning
+      bats: true
+      bats-tests-dir: tests
+      python: true
+      node: true
+      node-check-paths: Scripts/Design/Figma
+      extra-script: tests/ci/repo-checks.sh
+    secrets:
+      private-names: ${{ secrets.PRIVATE_NAMES }}

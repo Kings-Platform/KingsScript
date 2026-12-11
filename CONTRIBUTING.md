@@ -88,6 +88,23 @@ unset KINGS_HOME
 for f in $(find Scripts install templates -name '*.sh' -not -path '*/node_modules/*'); do /bin/bash -n "$f"; done
 ```
 
+### CI
+
+Every PR to `main` runs the [`ci`](.github/workflows/ci.yml) workflow on Ubuntu and macOS, through
+the shared `scripts-ci` workflow of KingsActions:
+
+| Check | What it does |
+|---|---|
+| Shell lint | `bash -n` (plus the macOS `/bin/bash` 3.2), shellcheck at `warning`, the `#!/bin/bash` shebang, no bash 4 syntax, no `echo -e`, no conflict markers |
+| Text guard | No private name in tracked files |
+| Python | Every `.py` compiles |
+| Node | `node --check` on `Scripts/Design/Figma` |
+| bats | Tests in `tests/` (skipped while there are none) |
+| [Repo checks](tests/ci/repo-checks.sh) | Install, `kings help` and uninstall in a throwaway home; every command in `main.sh`, `help.sh` and the README table; every route points to a file that exists (executable when run directly); an unknown command exits `127`; no fixed machine paths; nothing written inside the repo |
+
+Run the repo checks locally with `/bin/bash tests/ci/repo-checks.sh`. Per-script tests will live in
+`tests/`, following `tests/README.md` (coming in the next PR).
+
 ## Git
 
 - **Trunk-based**: short branch from `main` (`feature/...`, `fix/...`), merged through a PR
