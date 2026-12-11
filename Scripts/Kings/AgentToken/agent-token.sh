@@ -98,9 +98,11 @@ build_jwt() {
 }
 
 # api <method> <path>: answer body in $WORKDIR/body, HTTP status in $STATUS (000 when curl fails).
+# The JWT goes in a header file, not in curl's arguments, which any process can read with ps.
 api() {
+  (umask 077 && printf 'Authorization: Bearer %s\n' "$JWT" > "$WORKDIR/auth.header")
   STATUS="$(curl -sS -X "$1" -o "$WORKDIR/body" -w '%{http_code}' \
-    -H "Authorization: Bearer $JWT" \
+    -H @"$WORKDIR/auth.header" \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
     "$API$2" 2> /dev/null)" || STATUS="000"

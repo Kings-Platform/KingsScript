@@ -38,11 +38,20 @@ STUB
   chmod +x "$FAKE_BIN/security"
 }
 
-# curl: records the arguments, writes the body to -o and prints the status for -w.
+# curl: records the raw arguments (curl.argv) and, with "-H @file" headers expanded, the call
+# (curl.calls); writes the body to -o and prints the status for -w.
 install_curl_stub() {
   cat > "$FAKE_BIN/curl" <<STUB
 #!/bin/bash
-printf '%s\n' "\$*" >> "$FAKE_LOG/curl.calls"
+printf '%s\n' "\$*" >> "$FAKE_LOG/curl.argv"
+line=""
+for a in "\$@"; do
+  case "\$a" in
+    @*) line="\$line \$(cat "\${a#@}")" ;;
+    *) line="\$line \$a" ;;
+  esac
+done
+printf '%s\n' "\${line# }" >> "$FAKE_LOG/curl.calls"
 out=""; url=""
 while [ \$# -gt 0 ]; do
   case "\$1" in
@@ -255,6 +264,16 @@ seed_cache() {
   [ $((now - $(printf '%s' "$claims" | jq -r '.iat'))) -ge 59 ]
   [ $(($(printf '%s' "$claims" | jq -r '.exp') - now)) -le 540 ]
   [ $(($(printf '%s' "$claims" | jq -r '.exp') - now)) -gt 500 ]
+}
+
+@test "agent-token keeps the JWT out of curl's command line" {
+  # Given
+  # When
+  run --separate-stderr kings agent-token
+  # Then the arguments any process could read with ps carry no JWT
+  assert_success
+  ! grep -q "Bearer" "$FAKE_LOG/curl.argv"
+  grep -q "Bearer" "$FAKE_LOG/curl.calls"
 }
 
 @test "agent-token token request failure exits 1 with the status and never the body" {
