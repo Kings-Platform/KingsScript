@@ -44,10 +44,11 @@ usage() {
   exit 1
 }
 
-# Job names are file and launchd label parts, so they stay simple.
+# Job names are file and launchd label parts, so they stay simple. The letters are spelled out: a range like
+# a-z follows the locale's collation in bash 3.2 and would accept uppercase under en_US.UTF-8.
 require_valid_name() {
   case "$1" in
-    "" | -* | *[!a-z0-9-]*)
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*)
       print_error "Invalid job name '$1' (lowercase letters, digits and dashes)"
       exit 1
       ;;
@@ -415,7 +416,8 @@ run_with_timeout() {
   pid=$!
   if [ "$seconds" -gt 0 ]; then
     (
-      sleep "$seconds"
+      # A sleep the cleanup below killed must not count as the timeout (it would touch $fired before the kill lands).
+      sleep "$seconds" || exit 0
       touch "$fired"
       stop_run "$pid"
     ) &
@@ -423,8 +425,8 @@ run_with_timeout() {
   fi
   if [ "$JOB_KIND" = ai ]; then
     (
-      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL"; done
-      sleep "$LIMIT_GRACE"
+      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL" || exit 0; done
+      sleep "$LIMIT_GRACE" || exit 0
       stop_run "$pid"
     ) &
     watcher=$!
@@ -916,7 +918,7 @@ sync_apply() {
 sync_job() {
   local name="$1" file="$2" wanted
   case "$name" in
-    "" | -* | *[!a-z0-9-]*) print_warn "Skipped '$name': invalid job name"; return ;;
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*) print_warn "Skipped '$name': invalid job name"; return ;;
   esac
   # shellcheck source=/dev/null # job file path is only known at runtime
   if ! wanted="$(clear_job; . "$file" && job_signature 2> /dev/null)"; then
