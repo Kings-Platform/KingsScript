@@ -389,7 +389,8 @@ seed_cache() {
   # Then GitHub was only asked once
   assert_output "$TOKEN"
   [ "$(wc -l < "$FAKE_LOG/curl.calls" | tr -d ' ')" = "2" ]
-  [ "$(stat -f %Lp "$KINGS_HOME/cache.txt" 2> /dev/null || stat -c %a "$KINGS_HOME/cache.txt")" = "600" ]
+  # GNU stat first: on Linux `stat -f` reports the filesystem, not the file mode
+  [ "$(stat -c %a "$KINGS_HOME/cache.txt" 2> /dev/null || stat -f %Lp "$KINGS_HOME/cache.txt")" = "600" ]
 }
 
 @test "agent-token --fresh ignores a valid cache" {
