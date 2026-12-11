@@ -16,6 +16,7 @@ print_core_commands() {
   row "checkup [--force]" "Run periodic maintenance tasks now"
   row "secret set|delete|status <NAME>" "Manage secrets in the Keychain (set prompts)"
   row "schedule add|list|run|trigger|logs|sync|..." "Run a script or a Claude prompt at a fixed time or on demand, via launchd"
+  row "agent-token [owner] [--fresh]" "Print a GitHub App token for the Kings Agent (PRs authored by the bot)"
 
   printf '\nGit:\n'
   row "git-swiftformatstaged" "Format the staged .swift files"
