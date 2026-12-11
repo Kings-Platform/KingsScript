@@ -1,0 +1,63 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+# Two merges in a row would otherwise compute the next version from the same latest release.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      type: ${{ steps.title.outputs.type }}
+    steps:
+      # The squash commit subject is the PR title, so the release type travels with the merge.
+      - id: title
+        name: pr-title-check
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.head_commit.message }}
+          sha: ${{ github.sha }}
+          required: 'false'
+
+  release:
+    needs: plan
+    if: contains(fromJSON('["major", "minor", "patch"]'), needs.plan.outputs.type)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # version-bump and release-publish read the repo's tags and releases through git and gh.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: version
+        name: version-bump
+        uses: Kings-Platform/KingsActions/actions/version-bump@v2
+        with:
+          bump: ${{ needs.plan.outputs.type }}
+          tag-prefix: ''
+          sha: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: release-publish
+        uses: Kings-Platform/KingsActions/actions/git/release-publish@v2
+        with:
+          version: ${{ steps.version.outputs.version }}
+          tag-prefix: ''
+          target: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}

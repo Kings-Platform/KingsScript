@@ -131,6 +131,7 @@ xml_escape() {
 # Loads a job's settings into the JOB_* variables.
 load_job() {
   clear_job
+  # shellcheck source=/dev/null # job file path is only known at runtime
   . "$(job_file "$1")"
 }
 
@@ -350,7 +351,7 @@ schedule_command_add() {
 }
 
 schedule_command_list() {
-  local file name last_status last_at state at
+  local file name last_status state at
   printf '%-22s %-16s %-7s %-6s %s\n' NAME WHEN KIND STATE LAST
   for file in "$SCHEDULE_DIR"/*.env; do
     [ -f "$file" ] || continue
@@ -459,6 +460,7 @@ $prompt"
   if [ -n "$JOB_CLAUDE_ARGS" ]; then
     # Word splitting on purpose, without globbing
     set -f
+    # shellcheck disable=SC2206
     args+=($JOB_CLAUDE_ARGS)
     set +f
   fi
@@ -887,6 +889,7 @@ sync_apply() {
     return
   fi
   clear_job
+  # shellcheck source=/dev/null # job file path is only known at runtime
   . "$file"
   JOB_PATH="${path:-$PATH}" JOB_MANAGED=1
   if [ ! -d "$JOB_WORKDIR" ]; then
@@ -905,6 +908,7 @@ sync_job() {
   case "$name" in
     "" | -* | *[!a-z0-9-]*) print_warn "Skipped '$name': invalid job name"; return ;;
   esac
+  # shellcheck source=/dev/null # job file path is only known at runtime
   if ! wanted="$(clear_job; . "$file" && job_signature 2> /dev/null)"; then
     print_warn "Skipped '$name': invalid time or days"
     return

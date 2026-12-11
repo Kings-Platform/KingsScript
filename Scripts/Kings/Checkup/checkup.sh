@@ -82,6 +82,7 @@ run_layer_tasks() {
   while IFS= read -r layer; do
     [ -f "$layer/checkup.sh" ] || continue
     task_prefix="$(layer_name "$layer"):"
+    # shellcheck disable=SC2034 # read by the layer's sourced checkup.sh
     LAYER_DIR="$layer"
     . "$layer/checkup.sh"
   done < <(layers_list)
