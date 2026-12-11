@@ -5,7 +5,8 @@
 
 . "$KINGS_CORE/print.sh"
 
-REPO="${KINGS_OD_DIR:-$HOME/Documents/GitHub/_public/open-design}"
+# The OpenDesign checkout has no sensible default: it lives wherever each machine cloned it.
+REPO="${KINGS_OD_DIR:-}"
 PORT="${KINGS_OD_PORT:-7456}"
 API="http://127.0.0.1:$PORT"
 PID_FILE="$KINGS_HOME/open-design.pid"
@@ -24,7 +25,11 @@ require_tools() {
   for tool in curl jq node pnpm git; do
     command -v "$tool" > /dev/null || { print_error "$tool not found"; exit 1; }
   done
-  [ -f "$REPO/apps/daemon/bin/od.mjs" ] || { print_error "OpenDesign not found at $REPO (set KINGS_OD_DIR)"; exit 1; }
+  if [ -z "$REPO" ]; then
+    print_error "KINGS_OD_DIR is not set: add the OpenDesign checkout to \$KINGS_HOME/config.env (see install/config.example.env)"
+    exit 1
+  fi
+  [ -f "$REPO/apps/daemon/bin/od.mjs" ] || { print_error "OpenDesign not found at $REPO (check KINGS_OD_DIR)"; exit 1; }
 }
 
 # The daemon's version when it answers /api/health, empty otherwise.
