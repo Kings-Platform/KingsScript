@@ -45,6 +45,10 @@ print_core_commands() {
   row "fig-check [file.fig] [--update]" "Regression check of fig-parse against fixtures"
   row "site-icon <url> [flags]" "Save a site's browser-tab icon as a transparent PNG"
 
+  row "open-design <subcommand>" "OpenDesign daemon: start [--web], stop, status, update"
+  row "open-design run --project --prompt" "Send a prompt file to OpenDesign; print reply and files"
+  row "open-design projects" "List the OpenDesign projects"
+
   printf '\nChrome:\n'
   row "chrome history-clean [--dry-run] [--quit]" "Remove chosen sites and subjects from Chrome's history"
 

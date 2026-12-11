@@ -31,6 +31,7 @@ run_core_command() {
     fig-parse) exec node --max-old-space-size=8192 "$SCRIPTS_DIR/Design/Figma/parse-fig.js" "$@" ;;
     fig-check) exec node --max-old-space-size=8192 "$SCRIPTS_DIR/Design/Figma/check.js" "$@" ;;
     site-icon) exec "$SCRIPTS_DIR/Design/SiteIcon/site-icon.sh" "$@" ;;
+    open-design) exec "$SCRIPTS_DIR/Design/OpenDesign/open-design.sh" "$@" ;;
     mail) exec "$SCRIPTS_DIR/Mail/Gmail/mail.sh" "$@" ;;
     video-edit) exec "$SCRIPTS_DIR/Media/Video/video-edit.sh" "$@" ;;
     chrome) exec "$SCRIPTS_DIR/Chrome/chrome.sh" "$@" ;;
