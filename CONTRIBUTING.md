@@ -102,8 +102,19 @@ the shared `scripts-ci` workflow of KingsActions:
 | bats | Tests in `tests/` (skipped while there are none) |
 | [Repo checks](tests/ci/repo-checks.sh) | Install, `kings help` and uninstall in a throwaway home; every command in `main.sh`, `help.sh` and the README table; every route points to a file that exists (executable when run directly); an unknown command exits `127`; no fixed machine paths; nothing written inside the repo |
 
-Run the repo checks locally with `/bin/bash tests/ci/repo-checks.sh`. Per-script tests will live in
-`tests/`, following `tests/README.md` (coming in the next PR).
+Run the repo checks locally with `/bin/bash tests/ci/repo-checks.sh`.
+
+### Unit tests
+
+Per-script tests live in `tests/`, one file per script mirroring `Scripts/`, written as
+[`tests/README.md`](tests/README.md) describes (scenario map first, Given/When/Then, fakes). Every
+test gets its own throwaway `HOME`, so running them never touches the real one. Locally, with
+bats and its libraries installed as that README shows:
+
+```bash
+bats -r tests                 # the whole suite
+bats tests/Core/cache.bats    # one file
+```
 
 ## Git
 
