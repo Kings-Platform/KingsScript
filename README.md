@@ -42,7 +42,8 @@ Some commands need more — each one says so when it's missing:
 | `gh` (logged in) | `git-prreview` |
 | `swiftformat` | `git-swiftformatstaged` |
 | Xcode | `xcode-*` |
-| `jq` | `slack-test` |
+| `jq` | `slack-test`, `agent-token` |
+| `openssl`, `curl`, `xxd` | `agent-token` |
 | `tmux` | `ai-session`, `ai-resume` |
 | Python 3 | `graph`, `docs-check`, `site-icon`, `ai-update`, `mail`, `chrome` (plus a Google Cloud OAuth client, see [its README](Scripts/Mail/Gmail/)) |
 | Graphify | `graph` |
@@ -113,6 +114,7 @@ kings layer add /path/to/some-layer
 | `kings checkup [--force]` | Runs the periodic tasks now |
 | `kings secret set \| delete \| status <NAME>` | Keeps secrets in the Keychain — `set` asks for the value |
 | `kings schedule add \| list \| run \| trigger \| resume \| check \| logs \| enable \| disable \| remove \| sync \| export` | Runs a script or a Claude prompt at a fixed time of day (or every N minutes, or on demand), through launchd; `sync` takes the jobs from an outside source |
+| `kings agent-token [owner] [--fresh]` | Prints a GitHub App installation token for the Kings Agent app, so `GH_TOKEN="$(kings agent-token)" gh pr create` is authored by the bot; owner defaults to the `origin` remote's, the token is cached in `$KINGS_HOME` until 5 minutes before it expires. Needs the secrets `KINGS_AGENT_APP_ID` and `KINGS_AGENT_PRIVATE_KEY` |
 
 **Tools:**
 
