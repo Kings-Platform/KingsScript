@@ -44,10 +44,11 @@ usage() {
   exit 1
 }
 
-# Job names are file and launchd label parts, so they stay simple.
+# Job names are file and launchd label parts, so they stay simple. The letters are spelled out: a range like
+# a-z follows the locale's collation in bash 3.2 and would accept uppercase under en_US.UTF-8.
 require_valid_name() {
   case "$1" in
-    "" | -* | *[!a-z0-9-]*)
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*)
       print_error "Invalid job name '$1' (lowercase letters, digits and dashes)"
       exit 1
       ;;
@@ -245,6 +246,7 @@ is_loaded() {
 
 # launchd's own "last exit code" for the job: empty if it never ran, 126 when macOS blocked it.
 launchd_exit_code() {
+  [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ] && return 0
   launchctl print "gui/$(id -u)/$(job_label "$1")" 2> /dev/null | sed -n 's/^[[:space:]]*last exit code = //p' | grep -v 'never exited' | head -1
 }
 
@@ -284,6 +286,11 @@ parse_add_args() {
   JOB_DAYS="daily" JOB_MODEL="sonnet" JOB_WORKDIR="$HOME" JOB_PATH="$PATH" JOB_ENABLED=1
   REPLACE=0 ON_DEMAND=0
   while [ $# -gt 0 ]; do
+    # An option that takes a value but has none would make `shift 2` fail and the loop spin forever
+    case "$1" in
+      --on-demand | --no-retry | --replace) ;;
+      *) [ $# -ge 2 ] || usage ;;
+    esac
     case "$1" in
       --at) JOB_TIME="$2"; shift 2 ;;
       --every) JOB_EVERY="$2"; shift 2 ;;
@@ -409,7 +416,8 @@ run_with_timeout() {
   pid=$!
   if [ "$seconds" -gt 0 ]; then
     (
-      sleep "$seconds"
+      # A sleep the cleanup below killed must not count as the timeout (it would touch $fired before the kill lands).
+      sleep "$seconds" || exit 0
       touch "$fired"
       stop_run "$pid"
     ) &
@@ -417,8 +425,8 @@ run_with_timeout() {
   fi
   if [ "$JOB_KIND" = ai ]; then
     (
-      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL"; done
-      sleep "$LIMIT_GRACE"
+      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL" || exit 0; done
+      sleep "$LIMIT_GRACE" || exit 0
       stop_run "$pid"
     ) &
     watcher=$!
@@ -504,7 +512,8 @@ run_job_hook() {
   [ -n "$hook" ] || return 0
   out="$(cd "$JOB_WORKDIR" && PATH="$JOB_PATH" KINGS_JOB_NAME="$JOB_NAME" KINGS_JOB_STATUS="$2" \
     KINGS_JOB_EXIT="${3:-}" KINGS_JOB_LOG="$logfile" KINGS_JOB_REF="${KINGS_JOB_REF:-}" \
-    KINGS_JOB_RESUME_AT="${KINGS_JOB_RESUME_AT:-}" /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1)" || log "schedule $JOB_NAME: hook failed: $hook"
+    KINGS_JOB_RESUME_AT="${KINGS_JOB_RESUME_AT:-}" /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1; exit "${PIPESTATUS[0]}")" \
+    || log "schedule $JOB_NAME: hook failed: $hook"
   printf '%s' "$out"
 }
 
@@ -661,7 +670,10 @@ schedule_command_run() {
     print_success "'$JOB_NAME' finished"
   fi
   run_again_if_triggered "$scheduled"
-  [ "$status" -eq 0 ] || exit 1
+  [ "$status" -eq 0 ] && return 0
+  # 124 is the documented exit of a run that hit --timeout
+  [ "$status" -eq 124 ] && exit 124
+  exit 1
 }
 
 # A trigger that arrived while the job was running left a marker: the work it asked for may have come after
@@ -906,7 +918,7 @@ sync_apply() {
 sync_job() {
   local name="$1" file="$2" wanted
   case "$name" in
-    "" | -* | *[!a-z0-9-]*) print_warn "Skipped '$name': invalid job name"; return ;;
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*) print_warn "Skipped '$name': invalid job name"; return ;;
   esac
   # shellcheck source=/dev/null # job file path is only known at runtime
   if ! wanted="$(clear_job; . "$file" && job_signature 2> /dev/null)"; then
