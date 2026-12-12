@@ -25,14 +25,20 @@ current_repo() {
 }
 
 # One row per comment: sequence, id, first 80 characters of the body (single line) and reviewer.
+# The comments are read before anything is printed, so a failed request (unknown PR, no access)
+# is an error and not an empty table. --paginate: the API returns 30 comments per page.
 print_table() {
-  local repo
+  local repo comments
   repo="$(current_repo)" || exit 1
+  comments="$(gh api "repos/$repo/pulls/$PR/comments" --paginate \
+    --jq '.[] | [(.id | tostring), (.body | gsub("\r?\n"; " ") | .[0:80]), .user.login] | @tsv')" || {
+    print_error "Couldn't read the comments of PR $PR"
+    exit 1
+  }
 
   printf '| ID | GitHub ID | Comment | Reviewer | Difficulty | Status |\n|---|---|---|---|---|---|\n'
-  gh api "repos/$repo/pulls/$PR/comments" \
-    --jq '.[] | [(.id | tostring), (.body | gsub("\r?\n"; " ") | .[0:80]), .user.login] | @tsv' |
-    awk -F'\t' '{ print "| " NR " | " $1 " | " $2 " | " $3 " | | pending |" }'
+  [ -n "$comments" ] && awk -F'\t' '{ print "| " NR " | " $1 " | " $2 " | " $3 " | | pending |" }' <<< "$comments"
+  return 0
 }
 
 validate_input
