@@ -5,11 +5,12 @@ on:
     paths:
       - '.github/**'
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   audit:
     uses: Kings-Platform/KingsActions/.github/workflows/workflow-audit.yml@v2
+    permissions:
+      contents: read
     with:
       min-severity: low
