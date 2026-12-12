@@ -20,8 +20,8 @@ usage() {
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
-      --dir) DIR="$2"; shift 2 ;;
-      --resume) RESUME="$2"; shift 2 ;;
+      --dir) [ $# -ge 2 ] || usage; DIR="$2"; shift 2 ;;
+      --resume) [ $# -ge 2 ] || usage; RESUME="$2"; shift 2 ;;
       -*) usage ;;
       *) [ -z "$NAME" ] && NAME="$1" || usage; shift ;;
     esac

@@ -32,6 +32,7 @@ tests/
     usage.bats  add.bats  list.bats  run.bats  run-ai.bats  usage-limit.bats
     trigger-resume.bats  logs-check.bats  enable-disable-remove.bats  sync.bats  export.bats
   Design/open-design.bats
+  AI/Session/            # Scripts/AI/Session/: one .bats per script, shared stubs in helpers.bash
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
   Design/Figma/parse-fig.test.js     # Scripts/Design/Figma/parse-fig.js
 ```
