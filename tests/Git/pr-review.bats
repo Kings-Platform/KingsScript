@@ -53,8 +53,15 @@ comments() {
 }
 
 @test "git-prreview without gh exits 1 with the install hint" {
-  # Given a PATH where gh does not exist
-  PATH="$FAKE_BIN:/usr/bin:/bin"
+  # Given a PATH where gh does not exist (CI runners ship gh in /usr/bin, so link everything but it)
+  local bin="$BATS_TEST_TMPDIR/no-gh" dir tool
+  mkdir -p "$bin"
+  for dir in /usr/bin /bin; do
+    for tool in "$dir"/*; do
+      [ "${tool##*/}" = gh ] || [ -e "$bin/${tool##*/}" ] || ln -s "$tool" "$bin/${tool##*/}"
+    done
+  done
+  PATH="$FAKE_BIN:$bin"
   # When
   run kings git-prreview 12
   # Then

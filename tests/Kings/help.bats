@@ -85,7 +85,8 @@ add_layer() {
   run kings help
   # Then
   assert_success
-  [[ "${lines[-1]}" == "  video-edit "* ]] || false
+  # bash 3.2 (macOS) has no negative array indexes.
+  [[ "${lines[${#lines[@]}-1]}" == "  video-edit "* ]] || false
 }
 
 @test "help shows each layer under its name and path with its own list" {
