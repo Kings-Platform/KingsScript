@@ -1,5 +1,10 @@
 name: release
 
+# Delivery graph: ci -> release (there is nothing to deploy).
+#   ci       the repo's checks (ci.yml) on the pushed commit; a failing check never releases.
+#   release  reads the type from the squash subject first and ends green when there is nothing to
+#            release; otherwise tags the commit and creates the GitHub Release.
+
 on:
   push:
     branches: [main]
@@ -9,17 +14,22 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  plan:
-    runs-on: ubuntu-latest
+  ci:
     permissions:
       contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
       pull-requests: read
-    outputs:
-      type: ${{ steps.title.outputs.type }}
     steps:
       # The squash commit subject is the PR title, so the release type travels with the merge.
       - id: title
@@ -30,30 +40,25 @@ jobs:
           sha: ${{ github.sha }}
           required: 'false'
 
-  release:
-    needs: plan
-    if: contains(fromJSON('["major", "minor", "patch"]'), needs.plan.outputs.type)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: read
-    steps:
       # version-bump and release-publish read the repo's tags and releases through git and gh.
       - uses: actions/checkout@v7
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
         with:
           persist-credentials: false
 
       - id: version
         name: version-bump
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
         uses: Kings-Platform/KingsActions/actions/version-bump@v2
         with:
-          bump: ${{ needs.plan.outputs.type }}
+          bump: ${{ steps.title.outputs.type }}
           tag-prefix: ''
           sha: ${{ github.sha }}
         env:
           GH_TOKEN: ${{ github.token }}
 
       - name: release-publish
+        if: steps.version.outcome == 'success'
         uses: Kings-Platform/KingsActions/actions/git/release-publish@v2
         with:
           version: ${{ steps.version.outputs.version }}
