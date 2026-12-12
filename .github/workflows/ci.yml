@@ -9,12 +9,13 @@ on:
       PRIVATE_NAMES:
         required: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   scripts:
     uses: Kings-Platform/KingsActions/.github/workflows/scripts-ci.yml@v2
+    permissions:
+      contents: read
     with:
       bash32-portable: true
       forbid-echo-e: true
