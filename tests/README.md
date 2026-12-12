@@ -22,6 +22,7 @@ tests/
   Core/print.bats        # Scripts/Core/print.sh
   Kings/schedule.bats    # Scripts/Kings/Schedule/schedule.sh
   Design/open-design.bats
+  AI/Session/            # Scripts/AI/Session/: one .bats per script, shared stubs in helpers.bash
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
   Design/Figma/parse-fig.test.js     # Scripts/Design/Figma/parse-fig.js
 ```
