@@ -31,7 +31,10 @@ tests/
     helpers.bash         # setup, fakes and fixtures only the schedule tests share
     usage.bats  add.bats  list.bats  run.bats  run-ai.bats  usage-limit.bats
     trigger-resume.bats  logs-check.bats  enable-disable-remove.bats  sync.bats  export.bats
-  Design/open-design.bats
+  Design/OpenDesign/     # Scripts/Design/OpenDesign/open-design.sh
+    helpers.bash         # curl/git/pnpm/node/lsof/pgrep stubs, a fake daemon API and real idle processes
+    usage.bats  requirements.bats  start.bats  stop.bats  status.bats  update.bats
+    projects.bats  run-args.bats  run.bats
   AI/Session/            # Scripts/AI/Session/: one .bats per script, shared stubs in helpers.bash
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
   Design/Figma/parse-fig.test.js     # Scripts/Design/Figma/parse-fig.js

@@ -198,12 +198,16 @@ cmd_update() {
 cmd_projects() {
   require_tools
   [ -n "$(daemon_version)" ] || { print_error "OpenDesign is not running (kings open-design start)"; exit 1; }
-  api GET /api/projects | jq -r '.projects[] | [.id, .name] | @tsv'
+  local list
+  list="$(api GET /api/projects)" || { print_error "Could not list the projects"; exit 1; }
+  jq -r '.projects[] | [.id, .name] | @tsv' <<< "$list"
 }
 
 parse_run_args() {
   PROJECT="" PROMPT_FILE="" CONVERSATION="" NEW_TITLE="" TIMEOUT=900
   while [ $# -gt 0 ]; do
+    # `shift 2` fails without a value and would leave the loop spinning on the same argument.
+    case "$1" in --project | --prompt | --conversation | --new-conversation | --timeout) [ $# -ge 2 ] || usage ;; esac
     case "$1" in
       --project) PROJECT="${2:-}"; shift 2 ;;
       --prompt) PROMPT_FILE="${2:-}"; shift 2 ;;
@@ -221,7 +225,9 @@ parse_run_args() {
 
 # Project id by name or id; creates the project when the name is new.
 resolve_project() {
-  PROJECT_ID="$(api GET /api/projects | jq -r --arg p "$PROJECT" '[.projects[] | select(.id == $p or .name == $p)][0].id // empty')"
+  local list
+  list="$(api GET /api/projects)" || { print_error "Could not list the projects"; exit 1; }
+  PROJECT_ID="$(jq -r --arg p "$PROJECT" '[.projects[] | select(.id == $p or .name == $p)][0].id // empty' <<< "$list")"
   [ -n "$PROJECT_ID" ] && return
   PROJECT_ID="$(uuidgen | tr 'A-Z' 'a-z')"
   api POST /api/projects "$(jq -n --arg id "$PROJECT_ID" --arg name "$PROJECT" '{id: $id, name: $name, skipDiscoveryBrief: true}')" > /dev/null \
@@ -248,8 +254,10 @@ post_run() {
 # Polls until the run leaves queued/running; exit 124 if --timeout passes first.
 wait_for_run() {
   local waited=0
+  local body
   while :; do
-    STATUS="$(api GET "/api/runs/$RUN_ID" | jq -r '.status // "unknown"')"
+    body="$(api GET "/api/runs/$RUN_ID")" || { print_error "Could not read run $RUN_ID"; exit 1; }
+    STATUS="$(jq -r '.status // "unknown"' <<< "$body")"
     case "$STATUS" in queued | running) ;; *) return 0 ;; esac
     if [ "$waited" -ge "$TIMEOUT" ]; then
       print_error "Run $RUN_ID still $STATUS after ${TIMEOUT}s"
@@ -266,7 +274,8 @@ wait_for_run() {
 wait_for_conversation() {
   local seen=-1 count running
   while :; do
-    MESSAGES="$(api GET "/api/projects/$PROJECT_ID/conversations/$CONVERSATION/messages")"
+    MESSAGES="$(api GET "/api/projects/$PROJECT_ID/conversations/$CONVERSATION/messages")" \
+      || { print_error "Could not read the conversation"; exit 1; }
     count="$(jq '.messages | length' <<< "$MESSAGES")"
     running="$(jq '[.messages[] | select(.runStatus == "queued" or .runStatus == "running")] | length' <<< "$MESSAGES")"
     [ "$running" -eq 0 ] && [ "$count" -eq "$seen" ] && return 0
