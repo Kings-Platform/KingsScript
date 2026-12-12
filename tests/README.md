@@ -32,6 +32,13 @@ tests/
     usage.bats  add.bats  list.bats  run.bats  run-ai.bats  usage-limit.bats
     trigger-resume.bats  logs-check.bats  enable-disable-remove.bats  sync.bats  export.bats
   Kings/secret.bats      # Scripts/Kings/Secret/secret.sh
+  Kings/help.bats        # Scripts/Kings/Help/help.sh
+  Kings/Checkup/         # Scripts/Kings/Checkup/ (checkup.sh, tasks.sh, Tasks/*.sh)
+    helpers.bash         # a copy of Scripts/ with the core tasks stubbed, layers with a checkup.sh
+    checkup.bats  tasks.bats  log-archive.bats  ai-update.bats
+  Git/                   # Scripts/Git/: one .bats per script
+    helpers.bash         # throwaway repositories (clone of a bare origin), commit and branch helpers
+    delete-branch.bats  pr-review.bats  swiftformat-staged.bats
   Kings/Layer/           # Scripts/Kings/Layer/layer.sh
     helpers.bash         # make_layer, register and registry: folders and the registry file, no fakes
     usage.bats  list.bats  add.bats  remove.bats  create.bats

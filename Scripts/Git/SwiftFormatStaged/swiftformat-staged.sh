@@ -22,13 +22,14 @@ require_swiftformat() {
   exit 1
 }
 
+# core.quotePath=false: git otherwise prints non-ASCII names as "Caf\303\251.swift", quotes included.
 staged_swift_files() {
-  git diff --cached --name-only --diff-filter=ACMR -- '*.swift'
+  git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.swift'
 }
 
 # A file with unstaged changes too would have them pulled into the commit by the re-add.
 is_partially_staged() {
-  git diff --name-only -- "$1" | grep -qxF "$1"
+  git -c core.quotePath=false diff --name-only -- "$1" | grep -qxF "$1"
 }
 
 format_staged_files() {
