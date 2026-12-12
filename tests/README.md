@@ -50,6 +50,15 @@ tests/
     usage.bats  requirements.bats  start.bats  stop.bats  status.bats  update.bats
     projects.bats  run-args.bats  run.bats
   AI/Session/            # Scripts/AI/Session/: one .bats per script, shared stubs in helpers.bash
+  AI/ai-update.bats      # Scripts/AI/Update/ai-update.sh (claude stub, real throwaway git clones)
+  AI/Graph/test_graph.py # Scripts/AI/Graph/graph.py (a package: each folder with Python tests has an __init__.py)
+  Chrome/                # Scripts/Chrome/: chrome.bats (dispatch), test_history_clean.py (SQLite fixtures)
+  Xcode/                 # Scripts/Xcode/: deeplink.bats, simulator.bats (xcrun and open are fakes)
+  Slack/slack-test.bats  # Scripts/Slack/Test/slack-test.sh (curl stub answering from files)
+  Installers/            # Scripts/Installers/: install-gem.bats (gem stub), install-tabby.bats (curl and unzip stubs)
+  Mail/                  # Scripts/Mail/Gmail/: mail.bats (venv entry), test_gmail.py (Google libraries mocked)
+  Media/                 # Scripts/Media/Video/: video-edit.bats (venv entry), test_video_edit.py (Pillow mocked)
+  Design/SiteIcon/       # Scripts/Design/SiteIcon/: site-icon.bats, with find-icons.py running for real
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
   Design/Figma/parse-fig.test.js     # Scripts/Design/Figma/parse-fig.js
 ```
@@ -138,7 +147,7 @@ export BATS_LIB_PATH=/tmp/bats PATH="/tmp/bats/bats-core/bin:$PATH"
 
 ```bash
 bats -r tests                                   # Bash
-python3 -m unittest discover -s tests -p 'test_*.py'   # Python
+python3 -m unittest discover -s tests -p 'test_*.py'   # Python (a folder needs an __init__.py to be found)
 node --test tests                               # Node
 ```
 
