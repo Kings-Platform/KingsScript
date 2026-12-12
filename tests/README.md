@@ -7,7 +7,14 @@ a fake that records what it received.
 
 ## Layout
 
-The tree mirrors `Scripts/`, one test file per script, same name:
+The tree mirrors `Scripts/`:
+
+- A small script: one file, `tests/<Area>/<script>.bats`.
+- A script with subcommands or more than ~20 tests: a folder named after the script
+  (`tests/<Area>/<Script>/`), one file per subcommand or area, and a `helpers.bash` in that folder
+  for what only that script's tests share (its fakes, fixtures and `setup`). Each file loads
+  `../../helpers/common` and then `helpers`.
+
 
 ```
 tests/
@@ -20,7 +27,10 @@ tests/
   fixtures/              # static inputs: JSON responses, sample files, a tiny .fig
   main.bats              # Scripts/main.sh
   Core/print.bats        # Scripts/Core/print.sh
-  Kings/schedule.bats    # Scripts/Kings/Schedule/schedule.sh
+  Kings/Schedule/        # Scripts/Kings/Schedule/schedule.sh
+    helpers.bash         # setup, fakes and fixtures only the schedule tests share
+    usage.bats  add.bats  list.bats  run.bats  run-ai.bats  usage-limit.bats
+    trigger-resume.bats  logs-check.bats  enable-disable-remove.bats  sync.bats  export.bats
   Design/open-design.bats
   AI/Session/            # Scripts/AI/Session/: one .bats per script, shared stubs in helpers.bash
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
@@ -96,7 +106,7 @@ stays out of this tree.
 
 ## Running
 
-Each `.bats` starts with `load helpers/common` (`load ../helpers/common` one level down), which
+Each `.bats` starts with `load helpers/common` (`load ../helpers/common` one level down, `load ../../helpers/common` in a script's folder), which
 loads `bats-support`, `bats-assert` and `bats-file` through `bats_load_library`, so `BATS_LIB_PATH`
 must point to them. To get the same versions as CI (KingsActions `bats-run`):
 
