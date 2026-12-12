@@ -57,6 +57,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      - id: bot
+        name: bot-token
+        if: steps.version.outcome == 'success'
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+      # Tag and release made by the Kings Actions Bot, like every other write of the delivery graph.
       - name: release-publish
         if: steps.version.outcome == 'success'
         uses: Kings-Platform/KingsActions/actions/git/release-publish@v2
@@ -65,4 +74,4 @@ jobs:
           tag-prefix: ''
           target: ${{ github.sha }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
