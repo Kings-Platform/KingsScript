@@ -31,6 +31,13 @@ tests/
     helpers.bash         # setup, fakes and fixtures only the schedule tests share
     usage.bats  add.bats  list.bats  run.bats  run-ai.bats  usage-limit.bats
     trigger-resume.bats  logs-check.bats  enable-disable-remove.bats  sync.bats  export.bats
+  Kings/secret.bats      # Scripts/Kings/Secret/secret.sh
+  Kings/Layer/           # Scripts/Kings/Layer/layer.sh
+    helpers.bash         # make_layer, register and registry: folders and the registry file, no fakes
+    usage.bats  list.bats  add.bats  remove.bats  create.bats
+  Kings/Hooks/           # Scripts/Kings/Hooks/hooks.sh
+    helpers.bash         # git fake, layers and hook scripts that record what they received
+    status.bats  run.bats
   Design/OpenDesign/     # Scripts/Design/OpenDesign/open-design.sh
     helpers.bash         # curl/git/pnpm/node/lsof/pgrep stubs, a fake daemon API and real idle processes
     usage.bats  requirements.bats  start.bats  stop.bats  status.bats  update.bats
