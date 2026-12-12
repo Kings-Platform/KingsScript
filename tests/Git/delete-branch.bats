@@ -6,6 +6,7 @@
 #   usage        no argument and detached HEAD -> exit 1, usage on stderr, nothing deleted
 #                no argument outside a repository -> the same
 #   current      no argument: deletes the current branch after switching to the default branch
+#   default      the default branch is never deleted, named or current
 #   explicit     a named branch other than the current one is deleted, no switch happens
 #                the named branch is the current one -> switches first, like no argument
 #   default      current branch is the default one (no argument) -> exit 1, kept
@@ -100,6 +101,20 @@ load helpers
   assert_output --partial "main is the default branch; not deleting it"
   run branch_exists main
   assert_success
+}
+
+@test "git-deletebranch naming the default branch from another branch exits 1 and keeps it" {
+  # Given
+  make_repo
+  commit_on feature f.txt "x"
+  # When
+  run kings git-deletebranch main
+  # Then
+  assert_failure 1
+  assert_output --partial "main is the default branch; not deleting it"
+  run branch_exists main
+  assert_success
+  [ "$(current_branch)" = "feature" ]
 }
 
 @test "git-deletebranch switches to the branch origin/HEAD points to" {
