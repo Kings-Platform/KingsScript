@@ -47,3 +47,18 @@ kings() {
 today_log() {
   printf '%s/logs/%s.log' "$KINGS_HOME" "$(date +%Y-%m-%d)"
 }
+
+# path_without <tool>: sets PATH to the fake bin plus /usr/bin and /bin with <tool> left out, for a
+# test of the "tool is missing" path (CI runners ship tools like gh and ffmpeg in /usr/bin, so the
+# real PATH can't be trusted to lack them). -fn and no failure: /bin and /usr/bin overlap, and some
+# entries are dangling or directory links.
+path_without() {
+  local bin="$BATS_TEST_TMPDIR/path-without-$1" dir tool
+  mkdir -p "$bin"
+  for dir in /usr/bin /bin; do
+    for tool in "$dir"/*; do
+      [ "${tool##*/}" = "$1" ] || ln -sfn "$tool" "$bin/${tool##*/}" 2> /dev/null || true
+    done
+  done
+  PATH="$FAKE_BIN:$bin"
+}

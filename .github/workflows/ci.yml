@@ -24,6 +24,7 @@ jobs:
       bats: true
       bats-tests-dir: tests
       python: true
+      python-tests-dir: tests
       node: true
       node-check-paths: Scripts/Design/Figma
       extra-script: tests/ci/repo-checks.sh
