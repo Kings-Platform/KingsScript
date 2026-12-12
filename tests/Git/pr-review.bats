@@ -58,8 +58,8 @@ comments() {
   mkdir -p "$bin"
   for dir in /usr/bin /bin; do
     for tool in "$dir"/*; do
-      # -f: /bin and /usr/bin overlap, and some entries are dangling links that -e misses.
-      [ "${tool##*/}" = gh ] || ln -sf "$tool" "$bin/${tool##*/}"
+      # -fn and no failure: /bin and /usr/bin overlap, and some entries are dangling or directory links.
+      [ "${tool##*/}" = gh ] || ln -sfn "$tool" "$bin/${tool##*/}" 2> /dev/null || true
     done
   done
   PATH="$FAKE_BIN:$bin"
