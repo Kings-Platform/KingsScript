@@ -59,6 +59,10 @@ tests/
   Mail/                  # Scripts/Mail/Gmail/: mail.bats (venv entry), test_gmail.py (Google libraries mocked)
   Media/                 # Scripts/Media/Video/: video-edit.bats (venv entry), test_video_edit.py (Pillow mocked)
   Design/SiteIcon/       # Scripts/Design/SiteIcon/: site-icon.bats, with find-icons.py running for real
+  Design/UserFlow/       # Scripts/Design/UserFlow/user_flow.py (Design/ and this folder each have an __init__.py)
+    helpers.py           # the engine loaded from its path, flow data builders, PNG and XML helpers
+    test_check.py  test_paths.py  test_elements.py  test_draw.py  test_routing.py  test_groups.py
+    test_commands.py     # version, wrong usage, draw/paths, draw.io lookup, screens, PNG export
   AI/DocsCheck/test_docs_check.py    # Scripts/AI/DocsCheck/docs-check.py
   Design/Figma/parse-fig.test.js     # Scripts/Design/Figma/parse-fig.js
 ```
