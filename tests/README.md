@@ -54,6 +54,9 @@ tests/
   AI/Graph/test_graph.py # Scripts/AI/Graph/graph.py (a package: each folder with Python tests has an __init__.py)
   Chrome/                # Scripts/Chrome/: chrome.bats (dispatch), test_history_clean.py (SQLite fixtures)
   Xcode/                 # Scripts/Xcode/: deeplink.bats, simulator.bats (xcrun and open are fakes)
+  Mac/Disk/              # Scripts/Mac/Disk/disk.sh
+    helpers.bash         # a fake disk (KINGS_DISK_ROOT), files with real sizes, repositories, macOS tools stubbed
+    access.bats  scan.bats  check.bats
   Slack/slack-test.bats  # Scripts/Slack/Test/slack-test.sh (curl stub answering from files)
   Installers/            # Scripts/Installers/: install-gem.bats (gem stub), install-tabby.bats (curl and unzip stubs)
   Mail/                  # Scripts/Mail/Gmail/: mail.bats (venv entry), test_gmail.py (Google libraries mocked)

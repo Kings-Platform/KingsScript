@@ -28,6 +28,9 @@ print_core_commands() {
   row "xcode-simulator [device]" "Open the Simulator, booting the device if given"
   row "xcode-deeplink <url>" "Open a URL in the booted simulator"
 
+  printf '\nMac:\n'
+  row "disk access|scan|check" "What fills the disk, read-only: permission, sizes, last look at a path"
+
   printf '\nSlack:\n'
   row "slack-test [channel_id]" "Read and post in a channel to check the app"
 

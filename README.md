@@ -41,7 +41,7 @@ Some commands need more — each one says so when it's missing:
 |---|---|
 | `gh` (logged in) | `git-prreview`, `signing-key publish` |
 | `swiftformat` | `git-swiftformatstaged` |
-| Xcode | `xcode-*` |
+| Xcode | `xcode-*`, `disk` (simulators; optional) |
 | `jq` | `slack-test`, `agent-token` |
 | `openssl`, `curl`, `xxd` | `agent-token` |
 | `openssl` with Ed25519 (`brew install openssl@3`; macOS's own is LibreSSL), `xxd` | `signing-key` |
@@ -128,6 +128,7 @@ kings layer add /path/to/some-layer
 | | `git-deletebranch [branch]` | Deletes a local branch, the current one by default |
 | [Xcode](Scripts/Xcode/) | `xcode-simulator [device]` | Opens the Simulator, booting the device if given |
 | | `xcode-deeplink <url>` | Opens a URL in the booted simulator |
+| [Mac](Scripts/Mac/Disk/) | [`disk <access\|scan\|check>`](Scripts/Mac/Disk/) | What fills the disk, read-only: `access` says whether Full Disk Access is on and for which app, `scan` measures the known places, simulators, projects with their git state and big files, `check` takes a last look at a path before it is deleted (in use, changed today, unsaved work) |
 | [Slack](Scripts/Slack/Test/) | `slack-test [channel]` | Reads and posts in a channel to check a Slack app |
 | [Installers](Scripts/Installers/) | `install-tabby` | Installs Tabby without admin rights |
 | | `install-gem <gem> [version]` | Installs a Ruby gem without admin rights |
