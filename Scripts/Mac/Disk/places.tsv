@@ -1,0 +1,52 @@
+# group	path (~ and globs allowed)	what it is, and how it comes back or what to watch for
+# group: safe = rebuilt by itself; ask = the user decides; never = report the size only
+safe	~/Library/Developer/Xcode/DerivedData/*	Xcode build products; the next build is slower
+safe	~/Library/Developer/Xcode/iOS DeviceSupport/*	Symbols of a connected device's iOS version; downloaded again when that device is plugged in. Keep the version the user's own device runs
+safe	~/Library/Developer/CoreSimulator/Caches	Simulator cache; rebuilt
+safe	/Library/Developer/CoreSimulator/Caches/*	Simulator dyld cache (root-owned); freed by itself when its runtime is deleted, never remove by hand
+safe	~/.npm/_cacache	npm cache; downloaded again (npm cache clean --force)
+safe	~/.npm/_npx	Packages run with npx; downloaded again
+safe	~/Library/pnpm/store	pnpm store; projects hard-link into it, so prefer: pnpm store prune
+safe	~/Library/Caches/Homebrew	Homebrew downloads; brew cleanup -s
+safe	~/Library/Caches/pip	pip cache; pip cache purge
+safe	~/Library/Caches/ms-playwright	Playwright browsers; downloaded again with: playwright install
+safe	~/Library/Caches/CocoaPods	CocoaPods cache; downloaded again
+safe	~/Library/Caches/org.swift.swiftpm	Swift packages cache; downloaded again
+safe	~/Library/Caches/*	App cache; rebuilt. Quit the app first
+safe	~/.cocoapods/repos/*	Old full clone of the CocoaPods specs; unused since CocoaPods moved to the CDN
+safe	~/.gradle/caches	Gradle cache; downloaded again
+safe	~/.cargo/registry	Cargo cache; downloaded again
+ask	~/.cache/huggingface	Local AI models; downloaded again when a script needs them, several GB each
+safe	~/.cache/*	Command-line tools cache; downloaded again
+safe	~/Library/Application Support/Code/CachedExtensionVSIXs	Installers of VS Code extensions already installed
+ask	~/Library/Developer/Xcode/Archives/*	Builds sent to the App Store; needed to read crashes of that version. Not rebuildable
+ask	~/Library/Developer/CoreSimulator/Devices	Simulator devices with their apps and data; xcrun simctl delete unavailable
+ask	/System/Volumes/Data/System/Library/AssetsV2/*SimulatorRuntime	Simulator runtimes. Never remove by hand: see the simulators section
+never	/System/Volumes/Data/System/Library/AssetsV2/*	System assets (Siri, dictionaries, updates); managed by macOS
+ask	~/.vscode/extensions	Versions listed in .obsolete can go, except the ones a running window still has loaded
+ask	~/.ollama/models	Local AI models; ollama rm <model>
+ask	~/.lmstudio/models	Local AI models
+ask	~/.android/avd/*	Android emulators with their data
+ask	~/Library/Android/sdk	Android SDK; needed to build Android apps
+ask	/opt/homebrew/share/android-commandlinetools	Android SDK installed by Homebrew; needed to build Android apps
+ask	~/Library/Application Support/Claude/vm_bundles	Claude desktop virtual machine; downloaded again when used
+ask	~/Library/Containers/com.docker.docker	Docker images, containers and volumes; volumes hold data. docker system df, then docker system prune
+ask	~/Library/Application Support/MobileSync/Backup/*	iPhone or iPad backup; may be the only copy. Remove through Finder
+ask	~/.claude/projects/*	Claude Code conversations of one folder; not recoverable. Offer a compressed copy first
+ask	/private/tmp/claude-*/*/*	Temporary folder of one Claude session; may hold studies and clones with unpushed work
+ask	~/Library/Application Support/*	Data of one app, not a cache; removing it resets the app
+ask	/Library/Application Support/*	Shared data of one app (root-owned); goes away with the app's own uninstaller
+ask	~/Library/Containers/*	Data of one sandboxed app
+ask	/Applications/*	App; App Store apps are root-owned, so the user removes them in Finder
+ask	~/Applications/*	App
+ask	~/Downloads/*	Downloaded file; the user knows what it is
+ask	~/Movies/*	Video
+ask	~/.Trash	Trash; the user empties it
+never	~/Library/Group Containers/*OneDrive*	OneDrive files. Deleting removes them from the cloud too: use "Free up space" in Finder
+never	~/Library/CloudStorage/*	Cloud drive files. Deleting removes them from the cloud too: use the app's "free up space"
+never	~/Library/Mobile Documents	iCloud Drive. Deleting removes it from every device: use "Remove Download" in Finder
+never	~/Pictures/*.photoslibrary	Photos library; "Optimize Mac Storage" in Photos frees space
+never	~/Library/Messages	Messages and attachments; managed in System Settings > Storage
+never	~/Library/Mail	Mail; managed by the Mail app
+never	/private/var/folders	System temporary files; code_sign_clone copies look huge but share blocks with the app and free almost nothing
+never	/private/var/vm	Swap; shrinks after a restart
