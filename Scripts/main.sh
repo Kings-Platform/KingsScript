@@ -21,6 +21,7 @@ run_core_command() {
     git-deletebranch) exec "$SCRIPTS_DIR/Git/DeleteBranch/delete-branch.sh" "$@" ;;
     xcode-simulator) exec "$SCRIPTS_DIR/Xcode/Simulator/simulator.sh" "$@" ;;
     xcode-deeplink) exec "$SCRIPTS_DIR/Xcode/Deeplink/deeplink.sh" "$@" ;;
+    disk) exec "$SCRIPTS_DIR/Mac/Disk/disk.sh" "$@" ;;
     slack-test) exec "$SCRIPTS_DIR/Slack/Test/slack-test.sh" "$@" ;;
     install-tabby) exec "$SCRIPTS_DIR/Installers/Tabby/install-tabby.sh" "$@" ;;
     install-gem) exec "$SCRIPTS_DIR/Installers/Gem/install-gem.sh" "$@" ;;
