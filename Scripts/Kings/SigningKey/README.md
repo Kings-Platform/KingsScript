@@ -115,6 +115,6 @@ last 32 of the second) and checks the lengths, so a failing openssl never ends i
 ## Requirements
 
 - An `openssl` with Ed25519. macOS's built-in `/usr/bin/openssl` is LibreSSL and may lack it:
-  `brew install openssl@3`. The command looks in the `PATH` first, then in Homebrew's folders.
+  `brew install openssl@3`. The command looks in the `PATH` first, then in Homebrew's prefix and its `openssl@3`.
 - `gh`, logged in with access to the repository's secrets (`publish`, `--repo`).
 - `xxd` and `base64` (macOS has both); `pbcopy` and `pbpaste` for `backup`.

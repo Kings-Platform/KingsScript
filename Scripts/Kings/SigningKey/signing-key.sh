@@ -10,8 +10,6 @@
 PKCS8_PREFIX="302e020100300506032b657004220420"
 SPKI_PREFIX="302a300506032b6570032100"
 DEFAULT_SECRET="RELEASE_SIGNING_KEY"
-# Where an openssl with Ed25519 usually is when the PATH one is macOS's LibreSSL. Tests override it.
-OPENSSL_FALLBACKS="${KINGS_SIGNING_OPENSSL_FALLBACKS-/opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl /opt/homebrew/bin/openssl /usr/local/bin/openssl}"
 
 ACTION=""
 NAME=""
@@ -48,6 +46,8 @@ parse_args() {
 
 # Checks the arguments of the action before anything is touched.
 validate_args() {
+  # In other locales [a-z] also matches capitals, and My-App would share an account with my-app.
+  local LC_ALL=C
   case "$ACTION" in
     create) ;;
     publish) [ -n "$REPO" ] || usage ;;
@@ -73,10 +73,19 @@ validate_args() {
   ACCOUNT="SIGNING_KEY_$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')"
 }
 
-# An openssl that really generates Ed25519 keys: the PATH ones first, then the Homebrew ones.
+# Homebrew's openssl, which may not be in the PATH (macOS's own is LibreSSL). Tests set the variable.
+fallback_openssl() {
+  if [ -n "${KINGS_SIGNING_OPENSSL_FALLBACKS+set}" ]; then
+    printf '%s\n' "$KINGS_SIGNING_OPENSSL_FALLBACKS"
+  elif command -v brew > /dev/null; then
+    printf '%s/bin/openssl\n' "$(brew --prefix 2> /dev/null)" "$(brew --prefix openssl@3 2> /dev/null)"
+  fi
+}
+
+# An openssl that really generates Ed25519 keys: the PATH ones first, then the Homebrew one.
 find_openssl() {
   local candidate
-  for candidate in $(type -ap openssl) $OPENSSL_FALLBACKS; do
+  for candidate in $(type -ap openssl) $(fallback_openssl); do
     if [ -x "$candidate" ] && "$candidate" genpkey -algorithm ed25519 -out /dev/null > /dev/null 2>&1; then
       OPENSSL="$candidate"
       return 0

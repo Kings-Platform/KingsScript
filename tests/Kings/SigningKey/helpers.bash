@@ -109,7 +109,7 @@ stored_key() {
 # assert_no_key <key>: the key is nowhere a command could have leaked it: not in the output of the
 # last run, not in any recorded argument list, not in the log, not in any file under HOME or TMPDIR.
 assert_no_key() {
-  [[ "$output" != *"$1"* ]]
-  [[ "${stderr:-}" != *"$1"* ]]
+  [[ "${output:-}" != *"$1"* ]] || return 1
+  [[ "${stderr:-}" != *"$1"* ]] || return 1
   ! grep -rqF -- "$1" "$FAKE_LOG"/*.calls "$KINGS_HOME" "$HOME" "$TMPDIR" 2> /dev/null
 }

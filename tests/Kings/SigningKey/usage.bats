@@ -43,9 +43,9 @@ assert_usage_failure() {
 @test "signing-key refuses names that don't fit the pattern" {
   local name
   for name in "" My-App my_app a--b -a a- "a b" a.b 'a$b' "$(printf 'a%.0s' $(seq 1 49))"; do
-    # Given a bad name, for an action that would write
+    # Given a bad name, for an action that would write, in a locale where [a-z] matches capitals
     # When
-    run --separate-stderr kings signing-key create "$name"
+    LC_ALL=en_US.UTF-8 run --separate-stderr kings signing-key create "$name"
     # Then
     assert_usage_failure
   done
