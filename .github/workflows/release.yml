@@ -1,7 +1,7 @@
 name: release
 
 # Delivery graph: ci -> release (there is nothing to deploy).
-#   ci       the repo's checks (ci.yml) on the pushed commit; a failing check never releases.
+#   ci       the repo's checks (pr.yml) on the pushed commit; a failing check never releases.
 #   release  reads the type from the squash subject first and ends green when there is nothing to
 #            release; otherwise tags the commit and creates the GitHub Release.
 
@@ -20,7 +20,8 @@ jobs:
   ci:
     permissions:
       contents: read
-    uses: ./.github/workflows/ci.yml
+      pull-requests: read
+    uses: ./.github/workflows/pr.yml
     secrets:
       PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
 

@@ -158,4 +158,4 @@ python3 -m unittest discover -s tests -p 'test_*.py'   # Python (a folder needs 
 node --test tests                               # Node
 ```
 
-CI runs the three on Linux and on macOS (bash 3.2) through KingsActions `scripts-ci`.
+CI runs the three on Linux and on macOS (bash 3.2) through KingsActions `scripts-pipeline`.

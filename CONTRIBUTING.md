@@ -90,14 +90,25 @@ for f in $(find Scripts install templates -name '*.sh' -not -path '*/node_module
 
 ### CI
 
-Every PR to `main` runs the [`ci`](.github/workflows/ci.yml) workflow on Ubuntu and macOS, through
-the shared `scripts-ci` workflow of KingsActions. After a merge, [`release`](.github/workflows/release.yml)
-runs the same workflow as its first box (`ci` → `release`, nothing to deploy), so a failing check never tags:
+A PR to `main` runs **one** workflow, [`pr`](.github/workflows/pr.yml), through the shared
+`scripts-pipeline` of KingsActions. A new check is a step or a job of it, never another workflow:
+
+| Job | What it runs |
+|---|---|
+| Verify | PR title, shell lint, text guard, repo checks and the workflow audit. Every step runs, so one run lists every problem |
+| Tests (Ubuntu and macOS) | bats, Python and Node, only after Verify passes |
+| Result | Green only when all the others are. It is the only required check |
+
+[`title-recheck`](.github/workflows/title-recheck.yml) runs only when a PR title is edited, and re-runs the
+pipeline only if the title went from invalid to valid or the other way. After a merge,
+[`release`](.github/workflows/release.yml) runs the same pipeline first, so a failing check never tags.
 
 | Check | What it does |
 |---|---|
 | Shell lint | `bash -n` (plus the macOS `/bin/bash` 3.2), shellcheck at `warning`, the `#!/bin/bash` shebang, no bash 4 syntax, no `echo -e`, no conflict markers |
+| PR title | A release type: `[MINOR] Title` |
 | Text guard | No private name in tracked files |
+| Workflow audit | zizmor over `.github/` |
 | Python | Every `.py` compiles |
 | Node | `node --check` on `Scripts/Design/Figma` |
 | bats | Tests in `tests/` (skipped while there are none) |

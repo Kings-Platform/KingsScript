@@ -1,4 +1,4 @@
-name: ci
+name: pr
 
 on:
   pull_request:
@@ -12,11 +12,14 @@ on:
 permissions: {}
 
 jobs:
-  scripts:
-    uses: Kings-Platform/KingsActions/.github/workflows/scripts-ci.yml@v2
+  pipeline:
+    uses: Kings-Platform/KingsActions/.github/workflows/scripts-pipeline.yml@v2
     permissions:
       contents: read
+      pull-requests: read
     with:
+      pr-title: true
+      audit-min-severity: low
       bash32-portable: true
       forbid-echo-e: true
       shebang: '^#!/bin/bash$'
