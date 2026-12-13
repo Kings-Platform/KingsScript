@@ -15,6 +15,7 @@ run_core_command() {
     checkup) exec "$SCRIPTS_DIR/Kings/Checkup/checkup.sh" "$@" ;;
     secret) exec "$SCRIPTS_DIR/Kings/Secret/secret.sh" "$@" ;;
     agent-token) exec "$SCRIPTS_DIR/Kings/AgentToken/agent-token.sh" "$@" ;;
+    signing-key) exec "$SCRIPTS_DIR/Kings/SigningKey/signing-key.sh" "$@" ;;
     schedule) exec "$SCRIPTS_DIR/Kings/Schedule/schedule.sh" "$@" ;;
     git-swiftformatstaged) exec "$SCRIPTS_DIR/Git/SwiftFormatStaged/swiftformat-staged.sh" "$@" ;;
     git-prreview) exec "$SCRIPTS_DIR/Git/PRReview/pr-review.sh" "$@" ;;

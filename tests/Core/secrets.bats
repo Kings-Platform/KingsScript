@@ -126,3 +126,56 @@ assert_rejects_invalid_names() {
   run grep -r -e kc-s3cr3t -e env-s3cr3t "$KINGS_HOME"
   assert_failure 1
 }
+
+@test "secret_add_stdin invalid name fails without calling security" {
+  # Given / When
+  run secret_add_stdin 1ABC <<< "abc"
+  # Then
+  assert_failure 1
+  fake_assert_not_called security
+}
+
+@test "secret_add_stdin rejects an empty or unsafe value without calling security" {
+  local value
+  for value in "" "a b" 'a"b' "a'b" 'a\b' 'a;b'; do
+    # Given / When
+    run secret_add_stdin KS_TOKEN <<< "$value"
+    # Then
+    assert_failure 1
+  done
+  fake_assert_not_called security
+}
+
+@test "secret_add_stdin hands the value to security -i on stdin, never as an argument, without -U" {
+  # Given the Keychain answering the read-back with the stored value
+  fake_reads_stdin security
+  fake_returns security --stdout "abc+/=123"
+  # When
+  run secret_add_stdin KS_TOKEN <<< "abc+/=123"
+  # Then
+  assert_success
+  assert_equal "$(fake_calls security | head -1)" "-i"
+  fake_assert_called security "find-generic-password -s kings -a KS_TOKEN -w"
+  assert_equal "$(fake_stdin security 1)" 'add-generic-password -s kings -a KS_TOKEN -w "abc+/=123"'
+  run grep -r "abc+/=123" "$FAKE_LOG/security.calls"
+  assert_failure 1
+}
+
+@test "secret_add_stdin fails when security fails" {
+  # Given
+  fake_returns security --exit 1
+  # When
+  run secret_add_stdin KS_TOKEN <<< "abc123"
+  # Then
+  assert_failure 1
+}
+
+@test "secret_add_stdin fails when the Keychain doesn't hold the value afterwards" {
+  # Given security -i exits 0 but the entry holds another value (it already existed)
+  fake_reads_stdin security
+  fake_returns security --stdout "old-value"
+  # When
+  run secret_add_stdin KS_TOKEN <<< "abc123"
+  # Then
+  assert_failure 1
+}
