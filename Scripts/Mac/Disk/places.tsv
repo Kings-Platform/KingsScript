@@ -28,7 +28,8 @@ ask	~/.ollama/models	Local AI models; ollama rm <model>
 ask	~/.lmstudio/models	Local AI models
 ask	~/.android/avd/*	Android emulators with their data
 ask	~/Library/Android/sdk	Android SDK; needed to build Android apps
-ask	/opt/homebrew/share/android-commandlinetools	Android SDK installed by Homebrew; needed to build Android apps
+ask	/opt/*/share/android-commandlinetools	Android SDK installed by Homebrew; needed to build Android apps
+ask	/usr/local/share/android-commandlinetools	Android SDK installed by Homebrew; needed to build Android apps
 ask	~/Library/Application Support/Claude/vm_bundles	Claude desktop virtual machine; downloaded again when used
 ask	~/Library/Containers/com.docker.docker	Docker images, containers and volumes; volumes hold data. docker system df, then docker system prune
 ask	~/Library/Application Support/MobileSync/Backup/*	iPhone or iPad backup; may be the only copy. Remove through Finder
