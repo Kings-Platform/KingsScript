@@ -262,5 +262,3 @@ case "$ACTION" in
   publish) command_publish ;;
   backup) command_backup ;;
 esac
-
-if [ 1 = 1 ]; then
