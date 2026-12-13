@@ -82,6 +82,9 @@ It replaces the secret, so the next releases are signed by the reserve; it asks 
 of that (`--yes` to skip it). Then create a new reserve (`kings signing-key create my-app-reserve-2`)
 and ship its public key in the next release.
 
+If the old key **leaked**, that release must also drop its public key. Until a user updates to it, their
+app still accepts what the leaked key signs, so publish it right away. A key that was only lost can stay.
+
 Apps that only know the old public key can't verify what the reserve signs: they must be
 **reinstalled by hand**, because they can't trust an update the old key didn't sign. That is also
 why both public keys go into the app from the first release.
