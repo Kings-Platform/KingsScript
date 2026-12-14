@@ -94,3 +94,37 @@ load helpers
   run fake_calls claude
   assert_equal "${#lines[@]}" 1
 }
+
+UNCHECKED="Error: Auto mode could not check some actions Claude tried, so they did not run: Bash (2 calls). To run them, try again or use another permission mode. [auto_mode_unchecked]"
+
+@test "schedule run --ai that finishes with actions auto mode couldn't check is ok, with a warning" {
+  # Given
+  fake_returns claude --stdout "$(printf 'the digest is done\n%s' "$UNCHECKED")" --exit 1
+  add_job digest --at 15:00 --ai "go"
+  # When
+  run kings schedule run digest
+  # Then
+  assert_success
+  assert_equal "$(last_value digest STATUS)" "ok"
+  assert_file_contains "$(latest_log digest)" "counted as ok"
+}
+
+@test "schedule run --ai with unchecked actions and no answer fails" {
+  # Given
+  fake_returns claude --stdout "$UNCHECKED" --exit 1
+  add_job digest --at 15:00 --ai "go"
+  # When
+  run -1 kings schedule run digest
+  # Then
+  assert_equal "$(last_value digest STATUS)" "failed"
+}
+
+@test "schedule run --ai that breaks after mentioning unchecked actions fails" {
+  # Given
+  fake_returns claude --stdout "$(printf 'working\n%s\nAPI Error: 500' "$UNCHECKED")" --exit 1
+  add_job digest --at 15:00 --ai "go"
+  # When
+  run -1 kings schedule run digest
+  # Then
+  assert_equal "$(last_value digest STATUS)" "failed"
+}

@@ -488,11 +488,29 @@ $prompt"
   if [ "$status" -ne 0 ] && grep -q "Failed to authenticate" "$output" \
     && token="$(secret_get CLAUDE_CODE_OAUTH_TOKEN 2> /dev/null)"; then
     echo "Login expired; retrying with CLAUDE_CODE_OAUTH_TOKEN (no claude.ai connectors in this run)"
-    CLAUDE_CODE_OAUTH_TOKEN="$token" claude "${args[@]}"
-    status=$?
+    CLAUDE_CODE_OAUTH_TOKEN="$token" claude "${args[@]}" 2>&1 | tee "$output"
+    status=${PIPESTATUS[0]}
+  fi
+  if [ "$status" -ne 0 ] && only_unchecked_actions "$output"; then
+    echo "Warning: the run finished, but Claude skipped the actions listed above; counted as ok"
+    status=0
   fi
   rm -f "$output"
   return "$status"
+}
+
+# Whether a run ended with its answer and the only error is the list of actions auto mode couldn't check. Claude
+# exits 1 for it even when the job did all its work, so the exit status alone would call that run failed (and
+# retry it). The line has to be the last one, after an answer: any other ending is a real failure.
+only_unchecked_actions() {
+  local last
+  usage_limit_reset "$1" > /dev/null && return 1
+  last="$(grep -v '^[[:space:]]*$' "$1" | tail -1)"
+  case "$last" in
+    "Error: Auto mode could not check some actions"*"[auto_mode_unchecked]") ;;
+    *) return 1 ;;
+  esac
+  [ "$(grep -vc '^[[:space:]]*$' "$1")" -gt 1 ]
 }
 
 # After a scheduled run that succeeded, shows the last line the job's --notify command prints as a banner.
