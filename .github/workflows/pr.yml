@@ -3,6 +3,7 @@ name: pr
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   # Called by release.yml on every push to main, so the suite runs once per merge.
   workflow_call:
     secrets:
@@ -13,6 +14,9 @@ permissions: {}
 
 jobs:
   pipeline:
+    # Nothing starts on a draft: marking the PR ready for review starts the run, and so does doing it again.
+    if: ${{ github.event.pull_request.draft != true }}
+    # Also called on a push, where the PR context is empty: the condition must stay true there.
     uses: Kings-Platform/KingsActions/.github/workflows/scripts-pipeline.yml@v2
     permissions:
       contents: read
