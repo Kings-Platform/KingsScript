@@ -3,9 +3,9 @@
 # (`security`, including `security -i`), a fake gh that knows scopes and org hooks, and the
 # generic fakes for pbpaste, pbcopy, npx and openssl. Nothing real is ever touched.
 
-ANTHROPIC_KEY="sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA"
-OAUTH_TOKEN="sk-ant-oat01-BBBBBBBBBBBBBBBBBBBBBBBB"
-WEBHOOK_SECRET="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+export ANTHROPIC_KEY="sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAA"
+export OAUTH_TOKEN="sk-ant-oat01-BBBBBBBBBBBBBBBBBBBBBBBB"
+export WEBHOOK_SECRET="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 write_config() {
   mkdir -p "$KINGS_HOME" "$BATS_TEST_TMPDIR/worker"
