@@ -39,7 +39,7 @@ Some commands need more — each one says so when it's missing:
 
 | Tool | Used by |
 |---|---|
-| `gh` (logged in) | `git-prreview`, `signing-key publish` |
+| `gh` (logged in) | `git-prreview`, `signing-key publish`, `ci-secret` (`github-webhook` also needs the scope `admin:org_hook`) |
 | `swiftformat` | `git-swiftformatstaged` |
 | Xcode | `xcode-*`, `disk` (simulators; optional) |
 | `jq` | `slack-test`, `agent-token` |
@@ -126,6 +126,7 @@ kings layer add /path/to/some-layer
 | [Git](Scripts/Git/) | `git-swiftformatstaged` | Formats the staged `.swift` files and stages them again — partially staged files are skipped |
 | | `git-prreview <PR>` | PR review comments as a markdown table |
 | | `git-deletebranch [branch]` | Deletes a local branch, the current one by default |
+| | [`ci-secret anthropic-key \| claude-token \| github-webhook`](Scripts/Git/CiSecret/) | Stores CI secrets in the GitHub orgs of `config.env`: the first two take the value from the clipboard (or from the Keychain when it's empty), keep it in the Keychain, clear the clipboard and set the org secret `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`; `github-webhook` generates a secret, puts it in the Keychain and in a Cloudflare worker, and creates or updates each org's "Workflow runs" webhook. Values travel on stdin only; settings in its README |
 | [Xcode](Scripts/Xcode/) | `xcode-simulator [device]` | Opens the Simulator, booting the device if given |
 | | `xcode-deeplink <url>` | Opens a URL in the booted simulator |
 | [Mac](Scripts/Mac/Disk/) | [`disk <access\|scan\|check>`](Scripts/Mac/Disk/) | What fills the disk, read-only: `access` says whether Full Disk Access is on and for which app, `scan` measures the known places, simulators, projects with their git state and big files, `check` takes a last look at a path before it is deleted (in use, changed today, unsaved work) |

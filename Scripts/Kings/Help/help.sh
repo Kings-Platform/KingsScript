@@ -23,6 +23,7 @@ print_core_commands() {
   row "git-swiftformatstaged" "Format the staged .swift files"
   row "git-prreview <PR>" "PR review comments as a markdown table"
   row "git-deletebranch [branch]" "Delete a local branch (current by default)"
+  row "ci-secret anthropic-key|claude-token|github-webhook" "CI secrets in the orgs from the clipboard or generated (Keychain, stdin only)"
 
   printf '\nXcode:\n'
   row "xcode-simulator [device]" "Open the Simulator, booting the device if given"
