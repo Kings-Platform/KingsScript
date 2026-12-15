@@ -19,6 +19,7 @@ run_core_command() {
     schedule) exec "$SCRIPTS_DIR/Kings/Schedule/schedule.sh" "$@" ;;
     git-swiftformatstaged) exec "$SCRIPTS_DIR/Git/SwiftFormatStaged/swiftformat-staged.sh" "$@" ;;
     git-prreview) exec "$SCRIPTS_DIR/Git/PRReview/pr-review.sh" "$@" ;;
+    ci-secret) exec "$SCRIPTS_DIR/Git/CiSecret/ci-secret.sh" "$@" ;;
     git-deletebranch) exec "$SCRIPTS_DIR/Git/DeleteBranch/delete-branch.sh" "$@" ;;
     xcode-simulator) exec "$SCRIPTS_DIR/Xcode/Simulator/simulator.sh" "$@" ;;
     xcode-deeplink) exec "$SCRIPTS_DIR/Xcode/Deeplink/deeplink.sh" "$@" ;;
