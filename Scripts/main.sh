@@ -38,6 +38,7 @@ run_core_command() {
     user-flow) exec python3 "$SCRIPTS_DIR/Design/UserFlow/user_flow.py" "$@" ;;
     open-design) exec "$SCRIPTS_DIR/Design/OpenDesign/open-design.sh" "$@" ;;
     mail) exec "$SCRIPTS_DIR/Mail/Gmail/mail.sh" "$@" ;;
+    calendar) exec "$SCRIPTS_DIR/Calendar/Google/calendar.sh" "$@" ;;
     video-edit) exec "$SCRIPTS_DIR/Media/Video/video-edit.sh" "$@" ;;
     chrome) exec "$SCRIPTS_DIR/Chrome/chrome.sh" "$@" ;;
   esac

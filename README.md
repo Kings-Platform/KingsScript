@@ -46,7 +46,7 @@ Some commands need more — each one says so when it's missing:
 | `openssl`, `curl`, `xxd` | `agent-token` |
 | `openssl` with Ed25519 (`brew install openssl@3`; macOS's own is LibreSSL), `xxd` | `signing-key` |
 | `tmux` | `ai-session`, `ai-resume` |
-| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `mail`, `chrome` (plus a Google Cloud OAuth client, see [its README](Scripts/Mail/Gmail/)) |
+| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `mail`, `calendar`, `chrome` (plus a Google Cloud OAuth client, see [its README](Scripts/Mail/Gmail/)) |
 | Graphify | `graph` |
 | Node 20+ and `npm install --prefix Scripts/Design/Figma` | `fig-*` |
 | ImageMagick, plus Chrome or `rsvg-convert` for SVG icons | `site-icon` |
@@ -101,7 +101,7 @@ kings layer add /path/to/some-layer
 | `backup/` | `.zshrc` copies taken by the installer |
 | `checkup.lock` | Held while `kings checkup` runs, so two terminals don't run it at once |
 | `schedules/` | `kings schedule` jobs: `<name>.env` settings, `logs/<name>/` run logs, and per job `.last` (last result), `.lock` (held while running), `.again` (triggered while running) and `.paused` (a run stopped by the usage limit: its ref and when it resumes) |
-| `venvs/` | Python virtualenvs of the commands that need one (`mail`, `video-edit`) |
+| `venvs/` | Python virtualenvs of the commands that need one (`mail`, `calendar`, `video-edit`) |
 | `ai-sessions.tsv` | Sessions recorded by `ai-session`, read by `ai-resume` |
 
 ## Commands
@@ -144,6 +144,7 @@ kings layer add /path/to/some-layer
 | | [`user-flow <check\|screens\|draw\|paths\|version>`](Scripts/Design/UserFlow/) | Draws a user flow from one JSON file as a draw.io diagram and PNG, checks it, and draws each test scenario's path |
 | | [`open-design <start\|stop\|status\|update\|run\|projects>`](Scripts/Design/OpenDesign/open-design.sh) | Drives a local OpenDesign checkout: `start [--web]` and `stop` the daemon (or web UI), `status` with how far the repo is behind origin, `update` (pull, install, rebuild the daemon, restart), `projects`, and `run --project <name\|id> --prompt <file>` which sends the prompt, waits for the agent and prints its reply and the files it wrote (`--conversation`, `--new-conversation`, `--timeout`) |
 | [Chrome](Scripts/Chrome/History/) | `chrome history-clean [--dry-run] [--quit]` | Removes chosen sites and subjects from Chrome's history on this Mac, from a pattern file you keep (`KINGS_HISTORY_PATTERNS`); the Google account's copy is not touched — details in its README |
+| [Calendar](Scripts/Calendar/Google/) | `calendar list \| create \| delete \| status` | Lists, creates and deletes Google Calendar events through a service account, for unattended jobs — setup in its README |
 | [Mail](Scripts/Mail/Gmail/) | `mail send \| attachments \| auth \| status` | Sends Gmail messages with attachments (or leaves a draft) and downloads attachments, as the account in `config.env` — setup in its README |
 | [Media](Scripts/Media/Video/) | `video-edit <inputs>... --name N` | Joins clips in recording order, speeds them up (1.25x) and burns two-line captions transcribed locally — vertical 1080×1920 for Stories and Reels; `--fast` stretches, `--mute`, `--max-length` parts |
 
