@@ -167,6 +167,24 @@ class SpacingTests(unittest.TestCase):
         far = lambda sc: max(i.cx for i in sc.insts)
         self.assertLess(far(tight), far(wide))
 
+    def test_neighbours_on_a_row_stay_gap_x_apart_despite_a_wide_item_in_their_column(self):
+        # Given
+        d = base_data()
+        d["nodes"]["d"]["label"] = ""
+        d["nodes"]["err"] = {"type": "end_bad", "title": "A very long error title that makes this card wide", "at": [3, 1]}
+        d["edges"] = [{"from": "s", "to": "d"}, {"from": "d", "to": "done", "kind": "ok"},
+                      {"from": "d", "to": "err", "kind": "fail"}]
+        d["paths"] = {}
+        # When
+        scene = uf.build_flow_scene(make_flow(d), True)
+        scene.layout_fn({}, {})
+        # Then
+        by = scene.by_id
+        gap = lambda a, b: (by[b].cx - by[b].w / 2) - (by[a].cx + by[a].w / 2)
+        self.assertGreater(by["err"].w, by["d"].w * 2)
+        self.assertAlmostEqual(gap("d", "done"), uf.GAP_X, delta=1)
+        self.assertAlmostEqual(gap("s", "d"), uf.GAP_X, delta=1)
+
     def test_a_question_does_not_widen_the_column_much(self):
         # Given
         d = base_data()

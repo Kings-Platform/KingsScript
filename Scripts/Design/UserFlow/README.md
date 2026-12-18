@@ -30,6 +30,11 @@ links, scenarios that don't follow the arrows, coverage) before drawing anything
 
 `draw` and `paths` refuse a flow that has errors. `--no-screens` leaves the screen images out.
 
+Spacing is decided row by row: two neighbouring cards on a row stay `gap_x` apart (the flow's own
+setting, `col_gaps` per gap), so an arrow between them keeps that reference length. It grows only
+for an arrow label or code tag, or when a wider card on the same row would otherwise overlap;
+what sits in the same column on another row doesn't push the columns apart.
+
 ## Example
 
 [`examples/sign-in/flow.json`](examples/sign-in/flow.json) is a complete flow: nodes, edges, groups
