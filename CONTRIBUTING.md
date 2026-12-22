@@ -98,7 +98,7 @@ A PR to `main` runs **one** workflow, [`pr`](.github/workflows/pr.yml), through 
 | Verify | PR title, shell lint, text guard, repo checks and the workflow audit. Every step runs, so one run lists every problem |
 | Tests (Ubuntu and macOS) | bats, Python and Node, only after Verify passes |
 | Result | Green only when Verify and Tests are. It is the only required check |
-| Self-update | After a green Result, merges a PR opened by the Kings Agent that only touches `.github/` and asks for no release. Skipped on every other PR |
+| Self-update | After a green Result, merges a PR opened by the Kings Agent that only touches `.github/` and asks for no release. Any other PR is left alone |
 | actions-flow-diff | Draws the workflows the PR changes in a comment. Not in Result: a failed drawing never holds a merge |
 
 [`title-recheck`](.github/workflows/title-recheck.yml) runs only when a PR title is edited, and re-runs the
