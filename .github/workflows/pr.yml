@@ -9,6 +9,8 @@ on:
     secrets:
       PRIVATE_NAMES:
         required: false
+      KINGS_ACTIONS_BOT_PRIVATE_KEY:
+        required: false
 
 permissions: {}
 
@@ -37,6 +39,8 @@ jobs:
       extra-script: tests/ci/repo-checks.sh
     secrets:
       private-names: ${{ secrets.PRIVATE_NAMES }}
+      # Turns the Self-update job on: a CI-only PR of the Kings Agent merges itself after Result.
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
 
   # Beside the pipeline and never a required check: a drawing that fails must not hold a merge.
   actions-flow-diff:
