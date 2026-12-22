@@ -36,6 +36,8 @@ RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
 # How often a running --ai job's log is checked for the usage-limit line, and how long Claude gets to exit by itself
 LIMIT_POLL="${KINGS_SCHEDULE_LIMIT_POLL:-60}"
 LIMIT_GRACE="${KINGS_SCHEDULE_LIMIT_GRACE:-60}"
+# How long (seconds) a run whose report is already written may go on before it is stopped.
+REPORT_GRACE="${KINGS_SCHEDULE_REPORT_GRACE:-300}"
 
 usage() {
   print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
@@ -404,14 +406,28 @@ stop_run() {
   kill -TERM "$1" 2> /dev/null
 }
 
+# Whether the run already wrote its report ($KINGS_HOME/reports/<KINGS_JOB_REF>.json, the last thing a job does)
+# and left it alone for REPORT_GRACE seconds. $1 is when the run started: an older file is from before it.
+report_settled() {
+  local report="$KINGS_HOME/reports/$KINGS_JOB_REF.json" written
+  [ -n "$KINGS_JOB_REF" ] && [ -s "$report" ] || return 1
+  # GNU stat first: on Linux `stat -f` exists with another meaning.
+  written="$(stat -c %Y "$report" 2> /dev/null || stat -f %m "$report" 2> /dev/null)"
+  [ -n "$written" ] && [ "$written" -ge "$1" ] && [ $(($(date +%s) - written)) -ge "$REPORT_GRACE" ]
+}
+
 # Runs the command in the background and stops it when the timeout passes (exit 124) or, on an --ai job, a
 # little after Claude prints the usage-limit line into $logfile: headless Claude keeps waiting for background
 # agents the limit already stopped, so without this the run hangs until the timeout. Only the timer's own stop
 # is a timeout; any other stop keeps its status, so a run stopped on the limit (by this or by hand) is paused.
+# An --ai run whose report is written is finished work: an agent it forgot in the background would hold it until the
+# timeout and turn it into a failure, so the same watcher stops it and the run counts as ok.
 run_with_timeout() {
-  local seconds="$1" pid timer="" watcher="" status fired
+  local seconds="$1" pid timer="" watcher="" status fired reported began
   shift
   fired="$(mktemp -u)"
+  reported="$(mktemp -u)"
+  began="$(date +%s)"
   "$@" &
   pid=$!
   if [ "$seconds" -gt 0 ]; then
@@ -425,7 +441,14 @@ run_with_timeout() {
   fi
   if [ "$JOB_KIND" = ai ]; then
     (
-      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL" || exit 0; done
+      until usage_limit_reset "$logfile" > /dev/null; do
+        if report_settled "$began"; then
+          touch "$reported"
+          stop_run "$pid"
+          exit 0
+        fi
+        sleep "$LIMIT_POLL" || exit 0
+      done
       sleep "$LIMIT_GRACE" || exit 0
       stop_run "$pid"
     ) &
@@ -439,7 +462,11 @@ run_with_timeout() {
     wait "$w" 2> /dev/null
   done
   [ -f "$fired" ] && status=124
-  rm -f "$fired"
+  if [ -f "$reported" ] && [ "$status" -ne 0 ]; then
+    echo "Warning: the report was written but something still ran in the background; stopped, and counted as ok"
+    status=0
+  fi
+  rm -f "$fired" "$reported"
   return "$status"
 }
 
