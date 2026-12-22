@@ -74,7 +74,7 @@ To keep the graph out of the repo, point `KINGS_GRAPH_DIR` (in `config.env`) at 
 
 ## For AI agents
 
-Snippet for a project's `CLAUDE.md`:
+Snippet for a project's `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 ### Dependency graph — check before grepping
