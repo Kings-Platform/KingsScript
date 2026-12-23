@@ -4,11 +4,25 @@ How scripts are written in KingsScript — core and layers follow the same rules
 
 #### Index
 
+- [Structure](#structure)
 - [Adding a command](#adding-a-command)
 - [Script structure](#script-structure)
 - [Rules](#rules)
 - [Testing](#testing)
 - [Git](#git)
+
+## Structure
+
+| Folder | What it is |
+|---|---|
+| [`Scripts/main.sh`](Scripts/main.sh) | Dispatcher — core commands first, then each layer |
+| [`Scripts/Core/`](Scripts/Core/) | Shared library: print, logs, secrets, cache |
+| [`Scripts/Kings/`](Scripts/Kings/) | Commands that manage `kings` itself |
+| `Scripts/<Area>/<Subject>/` | Every other command, one folder per subject — with a `README.md` when it needs one |
+| [`install/`](install/) | Install and uninstall |
+| [`templates/layer/`](templates/layer/) | Starting point for a new layer |
+
+What a layer is and its contract: [Layers](Scripts/Kings/Layer/README.md).
 
 ## Adding a command
 
@@ -17,9 +31,9 @@ How scripts are written in KingsScript — core and layers follow the same rules
 2. Make it executable: `chmod +x`
 3. Add one line to the `case` in `main.sh` — the core's, or the layer's
 4. Add its line to `help` — `Kings/Help/help.sh` in the core, the `help)` branch in a layer
-5. Add its row to the commands table in the `README.md` — the core's, or the layer's
-
-A folder can also hold a `.md` when the subject needs its own explanation.
+5. Add its row to the commands table in the `README.md` — the core's, or the layer's. A few words only:
+   options and details go in a `README.md` in the script's folder
+6. When it needs a tool, add it to the table in [`install/README.md`](install/README.md#tools-some-commands-need)
 
 Command names follow `<area>-<action>`: `git-prreview`, `fig-parse`, `xcode-simulator`.
 
