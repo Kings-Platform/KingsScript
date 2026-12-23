@@ -1,7 +1,8 @@
 # KingsScript — instruções pra IA
 
 - **Como escrever script** (estrutura, regras, testes): [CONTRIBUTING.md](CONTRIBUTING.md). Seguir sempre.
-- **Uso, comandos e contrato das camadas:** [README.md](README.md).
+- **O que é, instalação e lista de comandos:** [README.md](README.md), que é só o resumo. Detalhe de um comando: o `README.md` da pasta dele.
+- **Contrato das camadas:** [Scripts/Kings/Layer/README.md](Scripts/Kings/Layer/README.md).
 - **Decisões e fases:** `docs/`, local e fora do git — o repo é feito pra poder ser público, e esses docs citam contexto privado. Se a pasta existir, `docs/Roadmap.md` é o ponto de partida.
 
 ## O que vale só pra IA
