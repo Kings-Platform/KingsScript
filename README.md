@@ -22,8 +22,10 @@ per company or project, each in its own folder or repository.
 
 ## Requirements
 
-macOS and Git. Some commands need [another tool](install/README.md#tools-some-commands-need), and say so
-when it is missing.
+| Tool | When |
+|---|---|
+| macOS and Git | Always |
+| [Other tools](install/README.md#tools-some-commands-need) | Some commands, which say so when one is missing |
 
 ## Install
 
@@ -110,7 +112,6 @@ A layer can also bring git hooks and periodic tasks: [Layers](Scripts/Kings/Laye
 - [Install details](install/README.md): optional tools, what is created, a snippet for AI agents
 - [Scheduled jobs](Scripts/Kings/Schedule/README.md): times, options, retries and limits
 - [Core library](Scripts/Core/README.md): functions for the scripts of a layer
-- [Contributing](CONTRIBUTING.md): structure, rules and tests
 
 ## Author
 
