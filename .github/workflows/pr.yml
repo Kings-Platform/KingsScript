@@ -31,6 +31,8 @@ jobs:
       pull-requests: read
     with:
       pr-title: true
+      # Only a merge into these branches makes a version: a PR into any other needs no type.
+      pr-title-version-branches: main
       audit-min-severity: low
       bash32-portable: true
       forbid-echo-e: true
