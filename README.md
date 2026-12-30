@@ -1,6 +1,7 @@
 # KingsScript
 
 [![Version](https://img.shields.io/github/v/release/Kings-Platform/KingsScript?label=version&color=orange)](https://github.com/Kings-Platform/KingsScript/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Kings-Platform/KingsScript/release.yml?branch=main&event=push&label=CI)](https://github.com/Kings-Platform/KingsScript/actions/workflows/release.yml?query=branch%3Amain)
 ![Bash](https://img.shields.io/badge/bash-3.2+-blue?logo=gnubash)
 ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
