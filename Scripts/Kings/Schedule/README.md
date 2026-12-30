@@ -18,6 +18,7 @@ kings schedule list                    # name, time, kind, on/off, result of the
 kings schedule run digest              # run it now (log in $KINGS_HOME/schedules/logs/digest/)
 kings schedule add apply --on-demand --ai @/path/apply.md --no-retry               # no time: started by `trigger`
 kings schedule trigger apply           # start it now through launchd, as a scheduled run, and return at once
+kings schedule caught-up apply         # said by the running job before it reads its input again: no extra run
 kings schedule resume digest           # continue a run the usage limit paused, through launchd
 kings schedule check digest            # start it through launchd, as the schedule would (a real run)
 kings schedule sync --dry-run          # what syncing with KINGS_SCHEDULE_SOURCE would change
@@ -30,7 +31,7 @@ kings schedule export                  # an `add` line per job, to recreate them
 |---|---|
 | `--at HH:MM[,HH:MM...]` | 24h time; several times, comma-separated (`--at 07:00,14:30`), run the same job at each one |
 | `--every MINUTES` | Instead of `--at`: run every N minutes (launchd `StartInterval`); `--days` doesn't apply |
-| `--on-demand` | Instead of `--at`/`--every`: no time at all. The job runs when `kings schedule trigger <name>` starts it — from another job's `--on-finish` hook, for instance, to chain a second job after the first — with everything a scheduled run has (hooks, banner, retry). A trigger while the job is running doesn't start a second copy: the job runs once more when the current run ends |
+| `--on-demand` | Instead of `--at`/`--every`: no time at all. The job runs when `kings schedule trigger <name>` starts it — from another job's `--on-finish` hook, for instance, to chain a second job after the first — with everything a scheduled run has (hooks, banner, retry). A trigger while the job is running doesn't start a second copy: the job runs once more when the current run ends. A job that works through a growing list avoids that extra run: before each new look at the list it calls `kings schedule caught-up <name>`, which drops the triggers left until then. Call it before reading, never after: an item that arrives later leaves a new trigger |
 | `--days` | `daily` (default), `weekdays` or a list such as `mon,wed,fri`. Ignored with `--every`; rejected with `--on-demand` |
 | `--script <command>` / `--ai <prompt or @file>` | What runs. A prompt starting with `@` is read from that file on every run |
 | `--model`, `--permission-mode`, `--claude-args` | For `--ai`: model (default `sonnet`), Claude Code permission mode and extra flags (e.g. `--allowedTools ...`) |

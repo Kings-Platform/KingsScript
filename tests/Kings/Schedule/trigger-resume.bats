@@ -28,6 +28,41 @@ load helpers
   assert_file_not_exists "$SCHEDULE_DIR/job.last"
 }
 
+@test "schedule caught-up drops the trigger left while the job runs, and a later one counts again" {
+  # Given
+  add_job job --on-demand --script "true"
+  hold_lock job
+  kings schedule trigger job > /dev/null 2>&1
+  # When
+  run kings schedule caught-up job
+  # Then
+  assert_success
+  assert_output --partial "no longer runs again"
+  assert_file_not_exists "$SCHEDULE_DIR/job.again"
+  # When something triggers it after that
+  kings schedule trigger job > /dev/null 2>&1
+  # Then
+  assert_file_exists "$SCHEDULE_DIR/job.again"
+}
+
+@test "schedule caught-up keeps a paused run and says when no trigger waits" {
+  # Given
+  add_job job --on-demand --script "true"
+  touch "$SCHEDULE_DIR/job.paused" "$SCHEDULE_DIR/job.resume"
+  # When
+  run kings schedule caught-up job
+  # Then
+  assert_success
+  assert_output --partial "'job' has no trigger waiting"
+  assert_file_exists "$SCHEDULE_DIR/job.paused"
+  assert_file_exists "$SCHEDULE_DIR/job.resume"
+}
+
+@test "schedule caught-up of an unknown job exits 1" {
+  run -1 kings schedule caught-up nothing
+  assert_output --partial "No job named 'nothing'"
+}
+
 @test "schedule trigger under NO_LOAD starts a detached scheduled run" {
   # Given
   add_job job --on-demand --notify "echo banner" --script "touch '$BATS_TEST_TMPDIR/ran'"
