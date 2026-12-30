@@ -28,7 +28,7 @@ Exit codes: `1` on any problem (or a bad argument) · `0` when clean or with war
 |---|---|
 | Root | `--root DIR` → `$KINGS_DOCS_ROOT` → the current folder |
 | Pages | `<root>/docs/`, or `<root>` itself when there's no `docs/` |
-| Also checked | `<root>/CLAUDE.md` and every `.md` under `<root>/.claude/` (skills, agents) |
+| Also checked | `<root>/AGENTS.md`, `<root>/CLAUDE.md` and every `.md` under `<root>/.claude/` (skills, agents) |
 | Plugins | Skills and agents of every installed Claude Code plugin, from `~/.claude/plugins/installed_plugins.json` — reported as `plugin:skill`, since the fix goes in the marketplace's clone, never in the cache |
 | Index of a page | The closest `README.md` up the tree — a subfolder with its own README owns its subtree |
 

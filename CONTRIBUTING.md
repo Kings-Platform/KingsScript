@@ -4,11 +4,25 @@ How scripts are written in KingsScript — core and layers follow the same rules
 
 #### Index
 
+- [Structure](#structure)
 - [Adding a command](#adding-a-command)
 - [Script structure](#script-structure)
 - [Rules](#rules)
 - [Testing](#testing)
 - [Git](#git)
+
+## Structure
+
+| Folder | What it is |
+|---|---|
+| [`Scripts/main.sh`](Scripts/main.sh) | Dispatcher — core commands first, then each layer |
+| [`Scripts/Core/`](Scripts/Core/) | Shared library: print, logs, secrets, cache |
+| [`Scripts/Kings/`](Scripts/Kings/) | Commands that manage `kings` itself |
+| `Scripts/<Area>/<Subject>/` | Every other command, one folder per subject — with a `README.md` when it needs one |
+| [`install/`](install/) | Install and uninstall |
+| [`templates/layer/`](templates/layer/) | Starting point for a new layer |
+
+What a layer is and its contract: [Layers](Scripts/Kings/Layer/README.md).
 
 ## Adding a command
 
@@ -17,9 +31,9 @@ How scripts are written in KingsScript — core and layers follow the same rules
 2. Make it executable: `chmod +x`
 3. Add one line to the `case` in `main.sh` — the core's, or the layer's
 4. Add its line to `help` — `Kings/Help/help.sh` in the core, the `help)` branch in a layer
-5. Add its row to the commands table in the `README.md` — the core's, or the layer's
-
-A folder can also hold a `.md` when the subject needs its own explanation.
+5. Add its row to the commands table in the `README.md` — the core's, or the layer's. A few words only:
+   options and details go in a `README.md` in the script's folder
+6. When it needs a tool, add it to the table in [`install/README.md`](install/README.md#tools-some-commands-need)
 
 Command names follow `<area>-<action>`: `git-prreview`, `fig-parse`, `xcode-simulator`.
 
@@ -97,7 +111,9 @@ A PR to `main` runs **one** workflow, [`pr`](.github/workflows/pr.yml), through 
 |---|---|
 | Verify | PR title, shell lint, text guard, repo checks and the workflow audit. Every step runs, so one run lists every problem |
 | Tests (Ubuntu and macOS) | bats, Python and Node, only after Verify passes |
-| Result | Green only when all the others are. It is the only required check |
+| Result | Green only when Verify and Tests are. It is the only required check |
+| Self-update | After a green Result, merges a PR opened and committed only by the Kings Agent that touches nothing but `.github/` and asks for no release. Any other PR is left alone |
+| actions-flow-diff | Draws the workflows the PR changes in a comment. Not in Result: a failed drawing never holds a merge |
 
 [`title-recheck`](.github/workflows/title-recheck.yml) runs only when a PR title is edited, and re-runs the
 pipeline only if the title went from invalid to valid or the other way. After a merge,
