@@ -39,6 +39,8 @@ run_core_command() {
     open-design) exec "$SCRIPTS_DIR/Design/OpenDesign/open-design.sh" "$@" ;;
     mail) exec "$SCRIPTS_DIR/Mail/Gmail/mail.sh" "$@" ;;
     video-edit) exec "$SCRIPTS_DIR/Media/Video/video-edit.sh" "$@" ;;
+    wifi) exec "$SCRIPTS_DIR/Network/Wifi/wifi.sh" "$@" ;;
+    robot) exec "$SCRIPTS_DIR/Home/Robot/robot.sh" "$@" ;;
     chrome) exec "$SCRIPTS_DIR/Chrome/chrome.sh" "$@" ;;
   esac
 }

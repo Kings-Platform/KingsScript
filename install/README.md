@@ -23,7 +23,7 @@ Each command says so when its tool is missing.
 | `openssl`, `curl`, `xxd` | `agent-token` |
 | `openssl` with Ed25519 (`brew install openssl@3`; macOS's own is LibreSSL), `xxd` | `signing-key` |
 | `tmux` | `ai-session`, `ai-resume` |
-| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `mail`, `chrome` (plus a Google Cloud OAuth client, see [its README](../Scripts/Mail/Gmail/)) |
+| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `robot`, `mail`, `chrome` (plus a Google Cloud OAuth client, see [its README](../Scripts/Mail/Gmail/)) |
 | Graphify | `graph` |
 | Node 20+ and `npm install --prefix Scripts/Design/Figma` | `fig-*` |
 | ImageMagick, plus Chrome or `rsvg-convert` for SVG icons | `site-icon` |

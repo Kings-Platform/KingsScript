@@ -45,8 +45,8 @@ To remove it, run `./KingsScript/install/uninstall.sh`.
 
 ## Commands
 
-Scripts for Git, Xcode, Mac, Claude Code, design files, mail and video, plus jobs at a fixed time with
-`kings schedule`.
+Scripts for Git, Xcode, Mac, Claude Code, design files, mail, video and a robot vacuum, plus jobs at a
+fixed time with `kings schedule`.
 
 <details>
 <summary>Every command</summary>
@@ -88,6 +88,8 @@ Scripts for Git, Xcode, Mac, Claude Code, design files, mail and video, plus job
 | | [`site-icon <url>`](Scripts/Design/SiteIcon/README.md) | Saves a site's tab icon as a transparent PNG |
 | | [`user-flow`](Scripts/Design/UserFlow/README.md) | Draws a user flow from a JSON file |
 | | [`open-design`](Scripts/Design/OpenDesign/README.md) | Drives a local OpenDesign checkout |
+| Network | [`wifi`](Scripts/Network/Wifi/README.md) | Turns Wi-Fi on or off, joins a network or runs a command on it |
+| Home | [`robot`](Scripts/Home/Robot/README.md) | Controls a Tuya robot vacuum on the local network |
 | Chrome | [`chrome history-clean`](Scripts/Chrome/History/README.md) | Removes chosen sites and subjects from Chrome's history |
 | Mail | [`mail`](Scripts/Mail/Gmail/README.md) | Sends Gmail messages with attachments and downloads attachments |
 | Media | [`video-edit <inputs>...`](Scripts/Media/Video/README.md) | Joins clips, speeds them up and burns captions |
