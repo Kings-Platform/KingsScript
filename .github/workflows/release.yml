@@ -1,0 +1,79 @@
+name: release
+
+# Delivery graph: ci -> release (there is nothing to deploy).
+#   ci       the repo's checks (pr.yml) on the pushed commit; a failing check never releases.
+#   release  reads the type from the squash subject first and ends green when there is nothing to
+#            release; otherwise tags the commit and creates the GitHub Release.
+
+on:
+  push:
+    branches: [main]
+
+# Two merges in a row would otherwise compute the next version from the same latest release.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+      # Asked by the diagram job of pr.yml: GitHub checks it before the job is skipped on a push.
+      pull-requests: write
+    uses: ./.github/workflows/pr.yml
+    secrets:
+      PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # The squash commit subject is the PR title, so the release type travels with the merge.
+      - id: title
+        name: pr-title-check
+        uses: Kings-Platform/KingsActions/actions/pr-title-check@v2
+        with:
+          title: ${{ github.event.head_commit.message }}
+          sha: ${{ github.sha }}
+          required: 'false'
+
+      # version-bump and release-publish read the repo's tags and releases through git and gh.
+      - uses: actions/checkout@v7
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
+        with:
+          persist-credentials: false
+
+      - id: version
+        name: version-bump
+        if: contains(fromJSON('["major", "minor", "patch"]'), steps.title.outputs.type)
+        uses: Kings-Platform/KingsActions/actions/version-bump@v2
+        with:
+          bump: ${{ steps.title.outputs.type }}
+          tag-prefix: ''
+          sha: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - id: bot
+        name: bot-token
+        if: steps.version.outcome == 'success'
+        uses: Kings-Platform/KingsActions/actions/git/bot-token@v2
+        with:
+          client-id: ${{ vars.KINGS_ACTIONS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+      # Tag and release made by the Kings Actions Bot, like every other write of the delivery graph.
+      - name: release-publish
+        if: steps.version.outcome == 'success'
+        uses: Kings-Platform/KingsActions/actions/git/release-publish@v2
+        with:
+          version: ${{ steps.version.outputs.version }}
+          tag-prefix: ''
+          target: ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}

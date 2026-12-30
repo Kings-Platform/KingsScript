@@ -127,7 +127,7 @@ render_svg() {
 convert_raster() {
   local frame
   frame="$(magick identify -format '%w %p\n' "$ICON_FILE" | sort -n | tail -1 | cut -d' ' -f2)"
-  magick "$ICON_FILE[$frame]" -background none -resize "${SIZE}x${SIZE}>" "$OUTPUT"
+  magick "${ICON_FILE}[$frame]" -background none -resize "${SIZE}x${SIZE}>" "$OUTPUT"
 }
 
 convert_icon() {

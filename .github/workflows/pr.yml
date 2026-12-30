@@ -1,0 +1,59 @@
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  # Called by release.yml on every push to main, so the suite runs once per merge.
+  workflow_call:
+    secrets:
+      PRIVATE_NAMES:
+        required: false
+      KINGS_ACTIONS_BOT_PRIVATE_KEY:
+        required: false
+
+concurrency:
+  # On a push the group is the run itself, so a merge never stops the release of another.
+  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  # A newer push replaces the run, turning the PR into a draft stops it, and marking it ready starts over.
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pipeline:
+    # Nothing starts on a draft: marking the PR ready for review starts the run, and so does doing it again.
+    if: ${{ github.event.pull_request.draft != true }}
+    # Also called on a push, where the PR context is empty: the condition must stay true there.
+    uses: Kings-Platform/KingsActions/.github/workflows/scripts-pipeline.yml@v2
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      pr-title: true
+      # Only a merge into these branches makes a version: a PR into any other needs no type.
+      pr-title-version-branches: main
+      audit-min-severity: low
+      bash32-portable: true
+      forbid-echo-e: true
+      shebang: '^#!/bin/bash$'
+      shellcheck-severity: warning
+      bats: true
+      bats-tests-dir: tests
+      python: true
+      python-tests-dir: tests
+      node: true
+      node-check-paths: Scripts/Design/Figma
+      extra-script: tests/ci/repo-checks.sh
+    secrets:
+      private-names: ${{ secrets.PRIVATE_NAMES }}
+      # Turns the Self-update job on: a CI-only PR of the Kings Agent merges itself after Result.
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+  # Beside the pipeline and never a required check: a drawing that fails must not hold a merge.
+  actions-flow-diff:
+    if: ${{ github.event.pull_request.draft != true }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Kings-Platform/KingsActions/.github/workflows/actions-flow-diff.yml@v2

@@ -5,6 +5,7 @@
 #   secret_get <NAME>      prints the value, fails if not set
 #   secret_source <NAME>   prints where it comes from: env, keychain or nothing
 #   secret_set <NAME>      stores in the Keychain, prompting for the value
+#   secret_add_stdin <NAME>  stores the value read from stdin, never overwriting an existing entry
 #   secret_delete <NAME>   removes from the Keychain
 
 KINGS_KEYCHAIN_SERVICE="kings"
@@ -43,6 +44,23 @@ secret_set() {
   secret_valid_name "$1" || return 1
   # -U updates an existing entry; -w last makes `security` prompt for the value.
   security add-generic-password -U -s "$KINGS_KEYCHAIN_SERVICE" -a "$1" -w
+}
+
+# The value comes from stdin and reaches `security` through its own stdin (`security -i`), never
+# as an argument: arguments are readable by any process with `ps`. No -U, so an existing entry
+# is never replaced. The value must be one line of base64-like characters, safe to put in the
+# command line `security -i` parses. `security -i` can exit 0 after a failed command, so the
+# result is read back.
+secret_add_stdin() {
+  local value
+  secret_valid_name "$1" || return 1
+  IFS= read -r value
+  case "$value" in
+    '' | *[!A-Za-z0-9+/=_.-]*) return 1 ;;
+  esac
+  printf 'add-generic-password -s %s -a %s -w "%s"\n' "$KINGS_KEYCHAIN_SERVICE" "$1" "$value" \
+    | security -i > /dev/null 2>&1 || return 1
+  [ "$(_secret_keychain "$1")" = "$value" ]
 }
 
 secret_delete() {

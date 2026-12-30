@@ -20,8 +20,8 @@ usage() {
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
-      --dir) DIR="$2"; shift 2 ;;
-      --resume) RESUME="$2"; shift 2 ;;
+      --dir) [ $# -ge 2 ] || usage; DIR="$2"; shift 2 ;;
+      --resume) [ $# -ge 2 ] || usage; RESUME="$2"; shift 2 ;;
       -*) usage ;;
       *) [ -z "$NAME" ] && NAME="$1" || usage; shift ;;
     esac
@@ -77,8 +77,8 @@ confirm_running() {
 # selected; nobody is attached to answer it. The Remote Control link means no menu came up.
 accept_resume_menu() {
   [ -n "$RESUME" ] || return 0
-  local screen i
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  local screen _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     screen="$(tmux capture-pane -p -t "=$(session_id):" 2> /dev/null)"
     case "$screen" in
       *"Start a new conversation"*) tmux send-keys -t "=$(session_id):" Enter; return ;;

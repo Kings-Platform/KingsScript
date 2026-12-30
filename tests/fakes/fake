@@ -1,0 +1,19 @@
+#!/bin/bash
+# Generic fake: installed under a tool's name (security, osascript, python3...), it records each
+# call and answers what the test set with fake_returns. Every file lives in $FAKE_LOG:
+#   <tool>.calls     one line per call, the arguments joined by spaces
+#   <tool>.stdin.N   what call N received on stdin, when the test asked with fake_reads_stdin
+#                    (an inherited stdin may never close, so reading it is opt-in)
+#   <tool>.stdout / <tool>.stderr / <tool>.exit   the answer, the same for every call
+
+tool="$(basename "$0")"
+dir="${FAKE_LOG:?FAKE_LOG is not set}"
+mkdir -p "$dir"
+
+printf '%s\n' "$*" >> "$dir/$tool.calls"
+call="$(wc -l < "$dir/$tool.calls" | tr -d ' ')"
+[ -f "$dir/$tool.reads-stdin" ] && cat > "$dir/$tool.stdin.$call"
+
+[ -f "$dir/$tool.stdout" ] && cat "$dir/$tool.stdout"
+[ -f "$dir/$tool.stderr" ] && cat "$dir/$tool.stderr" >&2
+exit "$(cat "$dir/$tool.exit" 2> /dev/null || printf '0')"

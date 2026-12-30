@@ -69,6 +69,10 @@ layer_remove() {
 layer_create() {
   [ -n "$1" ] || usage
   local path="$1" name="${2:-$(basename "$1")}"
+  # The name is written inside double quotes in a file that gets sourced: these would run code.
+  case "$name" in
+    *[\"\$\`\\]* | *$'\n'*) print_error "Invalid layer name (no quotes, \$, backticks or backslashes): $name"; exit 1 ;;
+  esac
   if [ -e "$path" ] && [ -n "$(ls -A "$path")" ]; then
     print_error "Folder exists and is not empty: $path"
     exit 1

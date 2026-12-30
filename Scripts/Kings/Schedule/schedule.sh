@@ -44,10 +44,11 @@ usage() {
   exit 1
 }
 
-# Job names are file and launchd label parts, so they stay simple.
+# Job names are file and launchd label parts, so they stay simple. The letters are spelled out: a range like
+# a-z follows the locale's collation in bash 3.2 and would accept uppercase under en_US.UTF-8.
 require_valid_name() {
   case "$1" in
-    "" | -* | *[!a-z0-9-]*)
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*)
       print_error "Invalid job name '$1' (lowercase letters, digits and dashes)"
       exit 1
       ;;
@@ -131,6 +132,7 @@ xml_escape() {
 # Loads a job's settings into the JOB_* variables.
 load_job() {
   clear_job
+  # shellcheck source=/dev/null # job file path is only known at runtime
   . "$(job_file "$1")"
 }
 
@@ -244,6 +246,7 @@ is_loaded() {
 
 # launchd's own "last exit code" for the job: empty if it never ran, 126 when macOS blocked it.
 launchd_exit_code() {
+  [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ] && return 0
   launchctl print "gui/$(id -u)/$(job_label "$1")" 2> /dev/null | sed -n 's/^[[:space:]]*last exit code = //p' | grep -v 'never exited' | head -1
 }
 
@@ -283,6 +286,11 @@ parse_add_args() {
   JOB_DAYS="daily" JOB_MODEL="sonnet" JOB_WORKDIR="$HOME" JOB_PATH="$PATH" JOB_ENABLED=1
   REPLACE=0 ON_DEMAND=0
   while [ $# -gt 0 ]; do
+    # An option that takes a value but has none would make `shift 2` fail and the loop spin forever
+    case "$1" in
+      --on-demand | --no-retry | --replace) ;;
+      *) [ $# -ge 2 ] || usage ;;
+    esac
     case "$1" in
       --at) JOB_TIME="$2"; shift 2 ;;
       --every) JOB_EVERY="$2"; shift 2 ;;
@@ -350,7 +358,7 @@ schedule_command_add() {
 }
 
 schedule_command_list() {
-  local file name last_status last_at state at
+  local file name last_status state at
   printf '%-22s %-16s %-7s %-6s %s\n' NAME WHEN KIND STATE LAST
   for file in "$SCHEDULE_DIR"/*.env; do
     [ -f "$file" ] || continue
@@ -408,7 +416,8 @@ run_with_timeout() {
   pid=$!
   if [ "$seconds" -gt 0 ]; then
     (
-      sleep "$seconds"
+      # A sleep the cleanup below killed must not count as the timeout (it would touch $fired before the kill lands).
+      sleep "$seconds" || exit 0
       touch "$fired"
       stop_run "$pid"
     ) &
@@ -416,8 +425,8 @@ run_with_timeout() {
   fi
   if [ "$JOB_KIND" = ai ]; then
     (
-      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL"; done
-      sleep "$LIMIT_GRACE"
+      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL" || exit 0; done
+      sleep "$LIMIT_GRACE" || exit 0
       stop_run "$pid"
     ) &
     watcher=$!
@@ -459,6 +468,7 @@ $prompt"
   if [ -n "$JOB_CLAUDE_ARGS" ]; then
     # Word splitting on purpose, without globbing
     set -f
+    # shellcheck disable=SC2206
     args+=($JOB_CLAUDE_ARGS)
     set +f
   fi
@@ -478,11 +488,29 @@ $prompt"
   if [ "$status" -ne 0 ] && grep -q "Failed to authenticate" "$output" \
     && token="$(secret_get CLAUDE_CODE_OAUTH_TOKEN 2> /dev/null)"; then
     echo "Login expired; retrying with CLAUDE_CODE_OAUTH_TOKEN (no claude.ai connectors in this run)"
-    CLAUDE_CODE_OAUTH_TOKEN="$token" claude "${args[@]}"
-    status=$?
+    CLAUDE_CODE_OAUTH_TOKEN="$token" claude "${args[@]}" 2>&1 | tee "$output"
+    status=${PIPESTATUS[0]}
+  fi
+  if [ "$status" -ne 0 ] && only_unchecked_actions "$output"; then
+    echo "Warning: the run finished, but Claude skipped the actions listed above; counted as ok"
+    status=0
   fi
   rm -f "$output"
   return "$status"
+}
+
+# Whether a run ended with its answer and the only error is the list of actions auto mode couldn't check. Claude
+# exits 1 for it even when the job did all its work, so the exit status alone would call that run failed (and
+# retry it). The line has to be the last one, after an answer: any other ending is a real failure.
+only_unchecked_actions() {
+  local last
+  usage_limit_reset "$1" > /dev/null && return 1
+  last="$(grep -v '^[[:space:]]*$' "$1" | tail -1)"
+  case "$last" in
+    "Error: Auto mode could not check some actions"*"[auto_mode_unchecked]") ;;
+    *) return 1 ;;
+  esac
+  [ "$(grep -vc '^[[:space:]]*$' "$1")" -gt 1 ]
 }
 
 # After a scheduled run that succeeded, shows the last line the job's --notify command prints as a banner.
@@ -502,7 +530,8 @@ run_job_hook() {
   [ -n "$hook" ] || return 0
   out="$(cd "$JOB_WORKDIR" && PATH="$JOB_PATH" KINGS_JOB_NAME="$JOB_NAME" KINGS_JOB_STATUS="$2" \
     KINGS_JOB_EXIT="${3:-}" KINGS_JOB_LOG="$logfile" KINGS_JOB_REF="${KINGS_JOB_REF:-}" \
-    KINGS_JOB_RESUME_AT="${KINGS_JOB_RESUME_AT:-}" /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1)" || log "schedule $JOB_NAME: hook failed: $hook"
+    KINGS_JOB_RESUME_AT="${KINGS_JOB_RESUME_AT:-}" /bin/bash -c "$hook" 2>> "$logfile" | tail -n 1; exit "${PIPESTATUS[0]}")" \
+    || log "schedule $JOB_NAME: hook failed: $hook"
   printf '%s' "$out"
 }
 
@@ -659,7 +688,10 @@ schedule_command_run() {
     print_success "'$JOB_NAME' finished"
   fi
   run_again_if_triggered "$scheduled"
-  [ "$status" -eq 0 ] || exit 1
+  [ "$status" -eq 0 ] && return 0
+  # 124 is the documented exit of a run that hit --timeout
+  [ "$status" -eq 124 ] && exit 124
+  exit 1
 }
 
 # A trigger that arrived while the job was running left a marker: the work it asked for may have come after
@@ -887,6 +919,7 @@ sync_apply() {
     return
   fi
   clear_job
+  # shellcheck source=/dev/null # job file path is only known at runtime
   . "$file"
   JOB_PATH="${path:-$PATH}" JOB_MANAGED=1
   if [ ! -d "$JOB_WORKDIR" ]; then
@@ -903,8 +936,9 @@ sync_apply() {
 sync_job() {
   local name="$1" file="$2" wanted
   case "$name" in
-    "" | -* | *[!a-z0-9-]*) print_warn "Skipped '$name': invalid job name"; return ;;
+    "" | -* | *[!abcdefghijklmnopqrstuvwxyz0123456789-]*) print_warn "Skipped '$name': invalid job name"; return ;;
   esac
+  # shellcheck source=/dev/null # job file path is only known at runtime
   if ! wanted="$(clear_job; . "$file" && job_signature 2> /dev/null)"; then
     print_warn "Skipped '$name': invalid time or days"
     return

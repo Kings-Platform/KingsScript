@@ -1,0 +1,225 @@
+{
+  "title": "Flow Demo App - Sign in",
+  "screen_width": 520,
+  "nodes": {
+    "start": {
+      "type": "start",
+      "title": "Start",
+      "at": [
+        0,
+        1
+      ]
+    },
+    "retry": {
+      "type": "merge",
+      "at": [
+        1,
+        1
+      ]
+    },
+    "signin": {
+      "type": "screen",
+      "title": "Sign in",
+      "at": [
+        2,
+        1
+      ],
+      "shows": [
+        "Email field",
+        "Password field",
+        "Sign in button",
+        "Link: Forgot password"
+      ]
+    },
+    "api": {
+      "type": "backend",
+      "title": "Check credentials",
+      "text": "POST /sessions",
+      "at": [
+        3,
+        1
+      ],
+      "note": "Five wrong passwords in a row lock the account."
+    },
+    "ok": {
+      "type": "decision",
+      "label": "OK?",
+      "title": "Credentials accepted?",
+      "at": [
+        4,
+        1
+      ]
+    },
+    "locked_q": {
+      "type": "decision",
+      "label": "",
+      "title": "Attempts left?",
+      "question": "Attempts left?",
+      "at": [
+        4,
+        0
+      ]
+    },
+    "wrong": {
+      "type": "dialog",
+      "title": "Wrong password",
+      "at": [
+        3,
+        0
+      ],
+      "shows": [
+        "Message: email or password is wrong",
+        "Button: OK"
+      ],
+      "codes": [
+        "AUTH01"
+      ]
+    },
+    "locked": {
+      "type": "dialog",
+      "title": "Account locked",
+      "at": [
+        5,
+        0
+      ],
+      "shows": [
+        "Message: the account is locked for 15 minutes",
+        "Button: OK"
+      ],
+      "codes": [
+        "AUTH02"
+      ]
+    },
+    "home": {
+      "type": "screen",
+      "title": "Home",
+      "at": [
+        5,
+        1
+      ],
+      "shows": [
+        "Greeting with the user name",
+        "List of recent items",
+        "Menu with the main sections"
+      ]
+    },
+    "end_ok": {
+      "type": "end_ok",
+      "title": "End of flow",
+      "text": "The user is signed in",
+      "at": [
+        6,
+        1
+      ]
+    },
+    "end_bad": {
+      "type": "end_bad",
+      "title": "End of flow",
+      "text": "Back to the welcome screen",
+      "at": [
+        6,
+        0
+      ]
+    }
+  },
+  "edges": [
+    {
+      "from": "start",
+      "to": "retry"
+    },
+    {
+      "from": "retry",
+      "to": "signin"
+    },
+    {
+      "from": "signin",
+      "to": "api",
+      "label": "Sign in"
+    },
+    {
+      "from": "api",
+      "to": "ok"
+    },
+    {
+      "from": "ok",
+      "to": "home",
+      "kind": "ok"
+    },
+    {
+      "from": "ok",
+      "to": "locked_q",
+      "kind": "fail",
+      "exit": "top",
+      "entry": "bottom"
+    },
+    {
+      "from": "locked_q",
+      "to": "wrong",
+      "label": "Yes",
+      "exit": "left",
+      "entry": "right"
+    },
+    {
+      "from": "locked_q",
+      "to": "locked",
+      "label": "No",
+      "exit": "right",
+      "entry": "left"
+    },
+    {
+      "from": "wrong",
+      "to": "retry",
+      "label": "OK",
+      "exit": "left",
+      "entry": "top"
+    },
+    {
+      "from": "locked",
+      "to": "end_bad",
+      "label": "OK"
+    },
+    {
+      "from": "home",
+      "to": "end_ok"
+    }
+  ],
+  "groups": {},
+  "paths": {
+    "SIGNIN-1": {
+      "title": "Valid credentials sign the user in",
+      "steps": [
+        "start",
+        "signin",
+        "api",
+        "ok",
+        "home",
+        "end_ok"
+      ]
+    },
+    "SIGNIN-2": {
+      "title": "Wrong password shows an error and allows a retry",
+      "steps": [
+        "signin",
+        "api",
+        "ok",
+        "locked_q",
+        "wrong",
+        "signin",
+        "api",
+        "ok",
+        "home"
+      ]
+    },
+    "SIGNIN-3": {
+      "title": "Too many attempts lock the account",
+      "steps": [
+        "signin",
+        "api",
+        "ok",
+        "locked_q",
+        "locked",
+        "end_bad"
+      ]
+    }
+  }
+}

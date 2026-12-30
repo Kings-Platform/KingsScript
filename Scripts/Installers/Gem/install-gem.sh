@@ -52,8 +52,8 @@ install_pinned_dependencies() {
 
 # Tries the gem, installing each suggested dependency in between, up to MAX_ATTEMPTS rounds.
 install_with_suggestions() {
-  local attempt suggestion
-  for attempt in $(seq "$MAX_ATTEMPTS"); do
+  local _ suggestion
+  for _ in $(seq "$MAX_ATTEMPTS"); do
     install_one "$GEM" "$VERSION" && return 0
     suggestion="$(suggested_dependency)"
     [ -n "$suggestion" ] || return 1

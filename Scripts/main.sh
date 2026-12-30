@@ -14,12 +14,16 @@ run_core_command() {
     hooks) exec "$SCRIPTS_DIR/Kings/Hooks/hooks.sh" "$@" ;;
     checkup) exec "$SCRIPTS_DIR/Kings/Checkup/checkup.sh" "$@" ;;
     secret) exec "$SCRIPTS_DIR/Kings/Secret/secret.sh" "$@" ;;
+    agent-token) exec "$SCRIPTS_DIR/Kings/AgentToken/agent-token.sh" "$@" ;;
+    signing-key) exec "$SCRIPTS_DIR/Kings/SigningKey/signing-key.sh" "$@" ;;
     schedule) exec "$SCRIPTS_DIR/Kings/Schedule/schedule.sh" "$@" ;;
     git-swiftformatstaged) exec "$SCRIPTS_DIR/Git/SwiftFormatStaged/swiftformat-staged.sh" "$@" ;;
     git-prreview) exec "$SCRIPTS_DIR/Git/PRReview/pr-review.sh" "$@" ;;
+    ci-secret) exec "$SCRIPTS_DIR/Git/CiSecret/ci-secret.sh" "$@" ;;
     git-deletebranch) exec "$SCRIPTS_DIR/Git/DeleteBranch/delete-branch.sh" "$@" ;;
     xcode-simulator) exec "$SCRIPTS_DIR/Xcode/Simulator/simulator.sh" "$@" ;;
     xcode-deeplink) exec "$SCRIPTS_DIR/Xcode/Deeplink/deeplink.sh" "$@" ;;
+    disk) exec "$SCRIPTS_DIR/Mac/Disk/disk.sh" "$@" ;;
     slack-test) exec "$SCRIPTS_DIR/Slack/Test/slack-test.sh" "$@" ;;
     install-tabby) exec "$SCRIPTS_DIR/Installers/Tabby/install-tabby.sh" "$@" ;;
     install-gem) exec "$SCRIPTS_DIR/Installers/Gem/install-gem.sh" "$@" ;;
@@ -31,10 +35,13 @@ run_core_command() {
     fig-parse) exec node --max-old-space-size=8192 "$SCRIPTS_DIR/Design/Figma/parse-fig.js" "$@" ;;
     fig-check) exec node --max-old-space-size=8192 "$SCRIPTS_DIR/Design/Figma/check.js" "$@" ;;
     site-icon) exec "$SCRIPTS_DIR/Design/SiteIcon/site-icon.sh" "$@" ;;
+    user-flow) exec python3 "$SCRIPTS_DIR/Design/UserFlow/user_flow.py" "$@" ;;
+    open-design) exec "$SCRIPTS_DIR/Design/OpenDesign/open-design.sh" "$@" ;;
     mail) exec "$SCRIPTS_DIR/Mail/Gmail/mail.sh" "$@" ;;
     video-edit) exec "$SCRIPTS_DIR/Media/Video/video-edit.sh" "$@" ;;
     wifi) exec "$SCRIPTS_DIR/Network/Wifi/wifi.sh" "$@" ;;
     robot) exec "$SCRIPTS_DIR/Home/Robot/robot.sh" "$@" ;;
+    chrome) exec "$SCRIPTS_DIR/Chrome/chrome.sh" "$@" ;;
   esac
 }
 

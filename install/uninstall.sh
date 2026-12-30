@@ -31,7 +31,7 @@ restore_git_hooks_path() {
 }
 
 remove_command_and_hooks() {
-  rm -rf "$HOOKS_DIR" "$KINGS_HOME/bin"
+  rm -rf "$HOOKS_DIR" "${KINGS_HOME:?}/bin"
 }
 
 # Printed with printf after deleting, since print_* would recreate the log folder.
