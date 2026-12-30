@@ -135,15 +135,15 @@ def global_md_files():
     return out + plugin_md_files()
 
 
-# Every relevant .md: the docs tree, the project's CLAUDE.md, skills and agents.
+# Every relevant .md: the docs tree, the project's AGENTS.md and CLAUDE.md, skills and agents.
 def md_files(root, include_global):
     out = [os.path.join(d, n) for d, _, names in walk(docs_dir(root)) for n in names
            if n.endswith(".md")]
     for dirpath, _, names in os.walk(os.path.join(root, ".claude")):
         out += [os.path.join(dirpath, n) for n in names if n.endswith(".md")]
-    claude_md = os.path.join(root, "CLAUDE.md")
-    if os.path.isfile(claude_md):
-        out.append(claude_md)
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        if os.path.isfile(os.path.join(root, name)):
+            out.append(os.path.join(root, name))
     if include_global:
         out += global_md_files()
     return sorted(set(out))

@@ -1,7 +1,7 @@
 # Layer
 
-A KingsScript layer. Register it with `kings layer add <path>`; see the KingsScript README
-for the full contract.
+A KingsScript layer. Register it with `kings layer add <path>`. The full contract is in
+[Layers](https://github.com/Kings-Platform/KingsScript/blob/main/Scripts/Kings/Layer/README.md).
 
 | File | Role |
 |---|---|

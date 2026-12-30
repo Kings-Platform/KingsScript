@@ -20,7 +20,8 @@ jobs:
   ci:
     permissions:
       contents: read
-      pull-requests: read
+      # Asked by the diagram job of pr.yml: GitHub checks it before the job is skipped on a push.
+      pull-requests: write
     uses: ./.github/workflows/pr.yml
     secrets:
       PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}

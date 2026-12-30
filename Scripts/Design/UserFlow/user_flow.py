@@ -815,6 +815,9 @@ def solve_grid(scene: Scene, insts: list, cols: list, rows: list, label_w: dict,
     D = [0.0] * nrow
     gx = [float(gap_x)] * ncol
     gy = [float(gap_y)] * nrow
+    cl: dict = {}    # per cell (column, row): how far its widest item reaches left and right of the cell's centre
+    cr: dict = {}
+    wid: dict = {}   # per (gap, row): room an arrow label or code tag asks for on that row
     member: dict[str, list] = {}
     for g in padded:
         ms = [scene.by_id[m] for m in g["members"]]
@@ -847,6 +850,8 @@ def solve_grid(scene: Scene, insts: list, cols: list, rows: list, label_w: dict,
                 d += GROUP_PAD + ex.get("down", 0)
         L[c] = max(L[c], l)
         R[c] = max(R[c], rr)
+        cl[(c, r)] = max(cl.get((c, r), 0.0), l)
+        cr[(c, r)] = max(cr.get((c, r), 0.0), rr)
         U[r] = max(U[r], u)
         D[r] = max(D[r], d)
     ids = {i.id for i in insts}
@@ -856,22 +861,28 @@ def solve_grid(scene: Scene, insts: list, cols: list, rows: list, label_w: dict,
         a, b = scene.by_id[e["from"]], scene.by_id[e["to"]]
         if isinstance(a, Inst) and isinstance(b, Inst) and a.at[1] == b.at[1] and abs(ci[a.at[0]] - ci[b.at[0]]) == 1:
             k = min(ci[a.at[0]], ci[b.at[0]])
-            if e.get("label"):
-                gx[k] = max(gx[k], label_w.get(id(e), 0) + 70)
-            if e.get("codes"):
-                gx[k] = max(gx[k], tags_size(len(e["codes"]))[0] + 50)
+            w = max(label_w.get(id(e), 0) + 70 if e.get("label") else 0,
+                    tags_size(len(e["codes"]))[0] + 50 if e.get("codes") else 0)
+            gx[k] = max(gx[k], w)
+            wid[(k, ri[a.at[1]])] = max(wid.get((k, ri[a.at[1]]), 0.0), w)
+    base = [float(gap_x)] * ncol
+    ovr: set = set()
     if overrides:
         for key, arr in (("col_gaps", gx), ("row_gaps", gy)):
             for k, v in (scene.flow.data.get(key) or {}).items():
                 if str(k).isdigit() and int(k) < len(arr):
                     arr[int(k)] = float(v)
+                    if key == "col_gaps":
+                        base[int(k)] = float(v)
+                        ovr.add(int(k))
     for k, v in extra_gx.items():
         if k[0] == scope and k[1] < ncol:
             gx[k[1]] += v
     for k, v in extra_gy.items():
         if k[0] == scope and k[1] < nrow:
             gy[k[1]] += v
-    return {"ci": ci, "ri": ri, "L": L, "R": R, "U": U, "D": D, "gx": gx, "gy": gy}
+    return {"ci": ci, "ri": ri, "L": L, "R": R, "U": U, "D": D, "gx": gx, "gy": gy, "cl": cl, "cr": cr,
+            "wid": wid, "base": base, "ovr": ovr, "ex": [extra_gx.get((scope, k), 0.0) for k in range(ncol)]}
 
 
 # Centres of the cells along one axis, and their low and high edges.
@@ -880,6 +891,42 @@ def place_axis(low, high, gaps):
     for k in range(1, len(low)):
         centres.append(centres[-1] + high[k - 1] + gaps[k - 1] + low[k])
     return centres, [centres[k] - low[k] for k in range(len(low))], [centres[k] + high[k] for k in range(len(low))]
+
+
+# Column centres where only items on the same row keep each other apart: the gap between two cards on a row stays the
+# reference gap (or the room their label asks for), however wide something on another row is. Columns with no row in
+# common fall back to the columns' overall extents; the corridor widening the router asks for is added on top.
+def place_columns(L, R, gx, cl, cr, wid, base, ovr, ex, zero, nrow):
+    ncol = len(L)
+
+    def gap(j, k, r):
+        return max((0.0 if m in zero else base[m] if m in ovr else max(base[m], wid.get((m, r), 0.0))) for m in range(j, k))
+
+    cx = [L[0]]
+    for k in range(1, ncol):
+        need, shared = None, False
+        for r in range(nrow):
+            if (k, r) not in cl:
+                continue
+            for j in range(k):
+                if (j, r) in cr:
+                    shared = shared or j == k - 1
+                    reach = cx[j] + cr[(j, r)] + gap(j, k, r) + cl[(k, r)]
+                    need = reach if need is None else max(need, reach)
+        whole = cx[k - 1] + R[k - 1] + gx[k - 1] + L[k]
+        cx.append((need if shared else whole if need is None else max(need, whole)) + ex[k - 1])
+    return cx
+
+
+# What is free of every item, row by row, between column k and k+1: from the farthest right edge at or before k to the
+# nearest left edge after it. Where wide items on other rows reach over, there is no such strip and it is a point.
+def free_strips(cx, cl, cr, ncol, L, R):
+    strips = []
+    for k in range(ncol - 1):
+        a = max([cx[c] + v for (c, _), v in cr.items() if c <= k] or [cx[k] + R[k]])
+        b = min([cx[c] - v for (c, _), v in cl.items() if c > k] or [cx[k + 1] - L[k + 1]])
+        strips.append((a, b) if a <= b else ((a + b) / 2, (a + b) / 2))
+    return strips
 
 
 # A compact group has its own small grid, seen from the main grid as one block on the row of its anchor member; positions are relative to the anchor and left edge.
@@ -919,6 +966,8 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
     mg = solve_grid(scene, main, cols, rows, edge_label_w, flow.data.get("gap_x", GAP_X), flow.data.get("gap_y", GAP_Y),
                     [g for g in scene.groups if not g.get("compact")], extra_gx, extra_gy)
     L, R, U, D, gx, gy = mg["L"], mg["R"], mg["U"], mg["D"], mg["gx"], mg["gy"]
+    cl, cr, wid = mg["cl"], mg["cr"], mg["wid"]
+    zero: set = set()
     by_gid = {b["g"]["id"]: b for b in blocks}
 
     def left_edge(b, cx):   # a block sits on its first column, or right after the block it is beside
@@ -941,10 +990,13 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
         c0, c1, r = b["c0"], b["c1"], b["anchor"].at[1]
         L[c0] = max(L[c0], b["width"] / 2)
         R[c0] = max(R[c0], b["width"] / 2)
+        cl[(c0, r)] = L[c0]   # the block is laid from the column's left edge
+        cr[(c0, r)] = max(b["width"] - L[c0], 0.0)
         for k in range(c0 + 1, c1 + 1):
             if not any(i.at[0] == k for i in main):
                 L[k] = R[k] = 0.0
                 gx[k - 1] = 0.0
+                zero.add(k - 1)
     for e in scene.edges:   # an arrow between the main grid and the first column of a block keeps room for its label
         a, b = scene.by_id[e["from"]], scene.by_id[e["to"]]
         if (a.id in inner) != (b.id in inner) and isinstance(a, Inst) and isinstance(b, Inst):
@@ -952,12 +1004,13 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
             blk = next(x for x in blocks if in_.id in {m.id for m in x["ms"]})
             if out_.at[0] == blk["c0"] - 1 and in_.at[0] == blk["c0"]:
                 k = out_.at[0]
-                if e.get("label"):
-                    gx[k] = max(gx[k], edge_label_w.get(id(e), 0) + 70)
-                if e.get("codes"):
-                    gx[k] = max(gx[k], tags_size(len(e["codes"]))[0] + 50)
+                w = max(edge_label_w.get(id(e), 0) + 70 if e.get("label") else 0,
+                        tags_size(len(e["codes"]))[0] + 50 if e.get("codes") else 0)
+                gx[k] = max(gx[k], w)
+                for row in (out_.at[1], blk["anchor"].at[1]):
+                    wid[(k, row)] = max(wid.get((k, row), 0.0), w)
+    cx = place_columns(L, R, gx, cl, cr, wid, mg["base"], mg["ovr"], mg["ex"], zero, nrow)
     for _ in range(24):   # a block overflows its row freely; a row grows only where the block would touch a node
-        cx, lefts, rights = place_axis(L, R, gx)
         cy, tops, bots = place_axis(U, D, gy)
         grown = False
         for b in blocks:
@@ -1003,8 +1056,11 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
             break
     for i in main:
         i.cx, i.cy = cx[i.at[0]], cy[i.at[1]] + i.dy
+    strips = free_strips(cx, cl, cr, ncol, L, R)
+    lefts = [cx[0] - L[0]] + [b for _, b in strips]
+    rights = [a for a, _ in strips] + [cx[-1] + R[-1]]
     scene.mapper = lambda col, row: (_frac(col, cx, lefts, rights, GAP_X), _frac(row, cy, tops, bots, GAP_Y))
-    scene.gaps_x = [(rights[k], lefts[k + 1]) for k in range(ncol - 1)]
+    scene.gaps_x = list(strips)
     scene.gaps_y = [(bots[k], tops[k + 1]) for k in range(nrow - 1)]
     scene.gap_keys_x = [(None, k) for k in range(ncol - 1)]
     scene.gap_keys_y = [(None, k) for k in range(nrow - 1)]
