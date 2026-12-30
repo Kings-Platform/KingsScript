@@ -1,8 +1,9 @@
 #!/bin/bash
-# `kings schedule add|list|run|trigger|resume|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
+# `kings schedule add|list|run|trigger|caught-up|resume|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
 # time of day (or every N minutes) through launchd, so they fire with every terminal closed. A job is either a
 # shell command (`--script`) or a headless Claude Code prompt (`--ai`). An `--on-demand` job has no time: it runs
-# when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run.
+# when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run. A run
+# that is about to read its input again calls `caught-up`, so the triggers it already answers start no other run.
 #
 # A job lives in $KINGS_HOME/schedules/<name>.env (outside the repo) and has a launchd agent
 # generated from it in ~/Library/LaunchAgents. The agent only calls `kings schedule run <name>`,
@@ -39,7 +40,7 @@ LIMIT_GRACE="${KINGS_SCHEDULE_LIMIT_GRACE:-60}"
 
 usage() {
   print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
-  print_error "       kings schedule list | run <name> | trigger <name> | resume <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
+  print_error "       kings schedule list | run <name> | trigger <name> | caught-up <name> | resume <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
   print_error "       kings schedule sync [--dry-run] | export"
   exit 1
 }
@@ -725,6 +726,18 @@ schedule_command_trigger() {
   start_through_launchd "$1"
 }
 
+# Called by the job itself, before it reads its input again: the triggers left until now are answered by that read,
+# so they don't ask for one more run. One that comes after leaves its marker again.
+schedule_command_caught_up() {
+  require_job "$1"
+  if [ -f "$(again_file "$1")" ]; then
+    rm -f "$(again_file "$1")" || exit 1
+    print_success "'$1' no longer runs again for the triggers left until now"
+  else
+    print_info "'$1' has no trigger waiting"
+  fi
+}
+
 # What a scheduled start does, now: launchd runs the job detached from the caller, with its log and hooks.
 start_through_launchd() {
   if [ "${KINGS_SCHEDULE_NO_LOAD:-0}" = "1" ]; then
@@ -1041,6 +1054,7 @@ case "$1" in
   list) schedule_command_list ;;
   run) [ -n "$2" ] || usage; shift; schedule_command_run "$@" ;;
   trigger) [ -n "$2" ] || usage; schedule_command_trigger "$2" ;;
+  caught-up) [ -n "$2" ] || usage; schedule_command_caught_up "$2" ;;
   resume) [ -n "$2" ] || usage; schedule_command_resume "$2" ;;
   logs) [ -n "$2" ] || usage; shift; schedule_command_logs "$@" ;;
   check) [ -n "$2" ] || usage; schedule_command_check "$2" ;;
