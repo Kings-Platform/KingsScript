@@ -1,0 +1,19 @@
+name: runner-retry
+
+# Re-runs a job that GitHub had no machine for (it happens with macOS), so nobody has to do it by hand.
+# Never a required check. Forks are never re-run.
+on:
+  # Runs from the default branch and never checks out or executes anything of the run it repeats.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [pr, release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    permissions:
+      actions: write
+      checks: read
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/runner-retry.yml@v2
