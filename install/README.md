@@ -23,7 +23,7 @@ Each command says so when its tool is missing.
 | `openssl`, `curl`, `xxd` | `agent-token` |
 | `openssl` with Ed25519 (`brew install openssl@3`; macOS's own is LibreSSL), `xxd` | `signing-key` |
 | `tmux` | `ai-session`, `ai-resume` |
-| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `mail`, `chrome` (plus a Google Cloud OAuth client, see [its README](../Scripts/Mail/Gmail/)) |
+| Python 3 | `graph`, `docs-check`, `user-flow`, `site-icon`, `ai-update`, `mail`, `calendar`, `chrome` (plus a Google Cloud OAuth client, see [its README](../Scripts/Mail/Gmail/)) |
 | Graphify | `graph` |
 | Node 20+ and `npm install --prefix Scripts/Design/Figma` | `fig-*` |
 | ImageMagick, plus Chrome or `rsvg-convert` for SVG icons | `site-icon` |
@@ -47,7 +47,7 @@ never committed:
 | `backup/` | `.zshrc` copies taken by the installer |
 | `checkup.lock` | Held while `kings checkup` runs, so two terminals don't run it at once |
 | `schedules/` | `kings schedule` jobs: `<name>.env` settings, `logs/<name>/` run logs, and per job `.last` (last result), `.lock` (held while running), `.again` (triggered while running; `caught-up` removes it) and `.paused` (a run stopped by the usage limit: its ref and when it resumes) |
-| `venvs/` | Python virtualenvs of the commands that need one (`mail`, `video-edit`) |
+| `venvs/` | Python virtualenvs of the commands that need one (`mail`, `calendar`, `video-edit`) |
 | `ai-sessions.tsv` | Sessions recorded by `ai-session`, read by `ai-resume` |
 
 ## Moving or removing

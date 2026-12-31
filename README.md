@@ -46,8 +46,8 @@ To remove it, run `./KingsScript/install/uninstall.sh`.
 
 ## Commands
 
-Scripts for Git, Xcode, Mac, Claude Code, design files, mail and video, plus jobs at a fixed time with
-`kings schedule`.
+Scripts for Git, Xcode, Mac, Claude Code, design files, mail, calendar and video, plus jobs at a fixed
+time with `kings schedule`.
 
 <details>
 <summary>Every command</summary>
@@ -91,6 +91,7 @@ Scripts for Git, Xcode, Mac, Claude Code, design files, mail and video, plus job
 | | [`open-design`](Scripts/Design/OpenDesign/README.md) | Drives a local OpenDesign checkout |
 | Chrome | [`chrome history-clean`](Scripts/Chrome/History/README.md) | Removes chosen sites and subjects from Chrome's history |
 | Mail | [`mail`](Scripts/Mail/Gmail/README.md) | Sends Gmail messages with attachments and downloads attachments |
+| Calendar | [`calendar`](Scripts/Calendar/Google/README.md) | Lists, creates and deletes Google Calendar events through a service account |
 | Media | [`video-edit <inputs>...`](Scripts/Media/Video/README.md) | Joins clips, speeds them up and burns captions |
 
 </details>
