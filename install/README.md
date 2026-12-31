@@ -46,7 +46,7 @@ never committed:
 | `git-hooks/` | Global git hooks, all forwarding to the layers |
 | `backup/` | `.zshrc` copies taken by the installer |
 | `checkup.lock` | Held while `kings checkup` runs, so two terminals don't run it at once |
-| `schedules/` | `kings schedule` jobs: `<name>.env` settings, `logs/<name>/` run logs, and per job `.last` (last result), `.lock` (held while running), `.again` (triggered while running) and `.paused` (a run stopped by the usage limit: its ref and when it resumes) |
+| `schedules/` | `kings schedule` jobs: `<name>.env` settings, `logs/<name>/` run logs, and per job `.last` (last result), `.lock` (held while running), `.again` (triggered while running; `caught-up` removes it) and `.paused` (a run stopped by the usage limit: its ref and when it resumes) |
 | `venvs/` | Python virtualenvs of the commands that need one (`mail`, `calendar`, `video-edit`) |
 | `ai-sessions.tsv` | Sessions recorded by `ai-session`, read by `ai-resume` |
 

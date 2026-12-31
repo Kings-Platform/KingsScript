@@ -1,8 +1,9 @@
 #!/bin/bash
-# `kings schedule add|list|run|trigger|resume|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
+# `kings schedule add|list|run|trigger|caught-up|resume|check|logs|enable|disable|remove|sync|export`: jobs that run at a fixed
 # time of day (or every N minutes) through launchd, so they fire with every terminal closed. A job is either a
 # shell command (`--script`) or a headless Claude Code prompt (`--ai`). An `--on-demand` job has no time: it runs
-# when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run.
+# when something calls `trigger` (another job's hook, for instance), through launchd like a scheduled run. A run
+# that is about to read its input again calls `caught-up`, so the triggers it already answers start no other run.
 #
 # A job lives in $KINGS_HOME/schedules/<name>.env (outside the repo) and has a launchd agent
 # generated from it in ~/Library/LaunchAgents. The agent only calls `kings schedule run <name>`,
@@ -36,10 +37,12 @@ RETRY_DELAY="${KINGS_SCHEDULE_RETRY_DELAY:-300}"
 # How often a running --ai job's log is checked for the usage-limit line, and how long Claude gets to exit by itself
 LIMIT_POLL="${KINGS_SCHEDULE_LIMIT_POLL:-60}"
 LIMIT_GRACE="${KINGS_SCHEDULE_LIMIT_GRACE:-60}"
+# How long (seconds) a run whose report is already written may go on before it is stopped.
+REPORT_GRACE="${KINGS_SCHEDULE_REPORT_GRACE:-300}"
 
 usage() {
   print_error "Usage: kings schedule add <name> (--at HH:MM[,HH:MM...] [--days daily|weekdays|mon,wed,...] | --every MINUTES | --on-demand) (--script <command> | --ai <prompt|@file>) [--model M] [--permission-mode P] [--claude-args '...'] [--workdir DIR] [--timeout SECONDS] [--notify <command>] [--on-start <command>] [--on-finish <command>] [--no-retry] [--replace]"
-  print_error "       kings schedule list | run <name> | trigger <name> | resume <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
+  print_error "       kings schedule list | run <name> | trigger <name> | caught-up <name> | resume <name> | check <name> | logs <name> [--list] | enable <name> | disable <name> | remove <name>"
   print_error "       kings schedule sync [--dry-run] | export"
   exit 1
 }
@@ -404,14 +407,28 @@ stop_run() {
   kill -TERM "$1" 2> /dev/null
 }
 
+# Whether the run already wrote its report ($KINGS_HOME/reports/<KINGS_JOB_REF>.json, the last thing a job does)
+# and left it alone for REPORT_GRACE seconds. $1 is when the run started: an older file is from before it.
+report_settled() {
+  local report="$KINGS_HOME/reports/$KINGS_JOB_REF.json" written
+  [ -n "$KINGS_JOB_REF" ] && [ -s "$report" ] || return 1
+  # GNU stat first: on Linux `stat -f` exists with another meaning.
+  written="$(stat -c %Y "$report" 2> /dev/null || stat -f %m "$report" 2> /dev/null)"
+  [ -n "$written" ] && [ "$written" -ge "$1" ] && [ $(($(date +%s) - written)) -ge "$REPORT_GRACE" ]
+}
+
 # Runs the command in the background and stops it when the timeout passes (exit 124) or, on an --ai job, a
 # little after Claude prints the usage-limit line into $logfile: headless Claude keeps waiting for background
 # agents the limit already stopped, so without this the run hangs until the timeout. Only the timer's own stop
 # is a timeout; any other stop keeps its status, so a run stopped on the limit (by this or by hand) is paused.
+# An --ai run whose report is written is finished work: an agent it forgot in the background would hold it until the
+# timeout and turn it into a failure, so the same watcher stops it and the run counts as ok.
 run_with_timeout() {
-  local seconds="$1" pid timer="" watcher="" status fired
+  local seconds="$1" pid timer="" watcher="" status fired reported began
   shift
   fired="$(mktemp -u)"
+  reported="$(mktemp -u)"
+  began="$(date +%s)"
   "$@" &
   pid=$!
   if [ "$seconds" -gt 0 ]; then
@@ -425,7 +442,14 @@ run_with_timeout() {
   fi
   if [ "$JOB_KIND" = ai ]; then
     (
-      until usage_limit_reset "$logfile" > /dev/null; do sleep "$LIMIT_POLL" || exit 0; done
+      until usage_limit_reset "$logfile" > /dev/null; do
+        if report_settled "$began"; then
+          touch "$reported"
+          stop_run "$pid"
+          exit 0
+        fi
+        sleep "$LIMIT_POLL" || exit 0
+      done
       sleep "$LIMIT_GRACE" || exit 0
       stop_run "$pid"
     ) &
@@ -439,7 +463,11 @@ run_with_timeout() {
     wait "$w" 2> /dev/null
   done
   [ -f "$fired" ] && status=124
-  rm -f "$fired"
+  if [ -f "$reported" ] && [ "$status" -ne 0 ]; then
+    echo "Warning: the report was written but something still ran in the background; stopped, and counted as ok"
+    status=0
+  fi
+  rm -f "$fired" "$reported"
   return "$status"
 }
 
@@ -723,6 +751,18 @@ schedule_command_trigger() {
     return 0
   fi
   start_through_launchd "$1"
+}
+
+# Called by the job itself, before it reads its input again: the triggers left until now are answered by that read,
+# so they don't ask for one more run. One that comes after leaves its marker again.
+schedule_command_caught_up() {
+  require_job "$1"
+  if [ -f "$(again_file "$1")" ]; then
+    rm -f "$(again_file "$1")" || exit 1
+    print_success "'$1' no longer runs again for the triggers left until now"
+  else
+    print_info "'$1' has no trigger waiting"
+  fi
 }
 
 # What a scheduled start does, now: launchd runs the job detached from the caller, with its log and hooks.
@@ -1041,6 +1081,7 @@ case "$1" in
   list) schedule_command_list ;;
   run) [ -n "$2" ] || usage; shift; schedule_command_run "$@" ;;
   trigger) [ -n "$2" ] || usage; schedule_command_trigger "$2" ;;
+  caught-up) [ -n "$2" ] || usage; schedule_command_caught_up "$2" ;;
   resume) [ -n "$2" ] || usage; schedule_command_resume "$2" ;;
   logs) [ -n "$2" ] || usage; shift; schedule_command_logs "$@" ;;
   check) [ -n "$2" ] || usage; schedule_command_check "$2" ;;

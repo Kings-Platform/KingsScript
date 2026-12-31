@@ -318,6 +318,16 @@ load helpers
   assert_dir_not_exists "$SCHEDULE_DIR/job.lock"
 }
 
+@test "schedule run doesn't go again when the job caught up with the trigger" {
+  # Given a job that is triggered while running and looks at its input after that
+  add_job job --at 07:00 --script "echo x >> '$BATS_TEST_TMPDIR/n'; touch '$SCHEDULE_DIR/job.again'; '$SCRIPTS_DIR/main.sh' schedule caught-up job"
+  # When
+  run kings schedule run job
+  # Then
+  assert_success
+  assert_equal "$(wc -l < "$BATS_TEST_TMPDIR/n" | tr -d ' ')" "1"
+}
+
 @test "schedule run --scheduled goes again as a scheduled run" {
   # Given
   add_job job --at 07:00 --notify "echo done" --script "n=\$(cat '$BATS_TEST_TMPDIR/n' 2>/dev/null || echo 0); echo \$((n+1)) > '$BATS_TEST_TMPDIR/n'; [ \"\$n\" = 0 ] && touch '$SCHEDULE_DIR/job.again'; exit 0"

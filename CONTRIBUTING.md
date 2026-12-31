@@ -119,6 +119,10 @@ A PR to `main` runs **one** workflow, [`pr`](.github/workflows/pr.yml), through 
 pipeline only if the title went from invalid to valid or the other way. After a merge,
 [`release`](.github/workflows/release.yml) runs the same pipeline first, so a failing check never tags.
 
+When GitHub has no free macOS machine, a job ends without starting.
+[`runner-retry`](.github/workflows/runner-retry.yml) then re-runs it, up to 3 times, 10 minutes apart. A check
+that really failed is never repeated, nor is a run from a fork.
+
 | Check | What it does |
 |---|---|
 | Shell lint | `bash -n` (plus the macOS `/bin/bash` 3.2), shellcheck at `warning`, the `#!/bin/bash` shebang, no bash 4 syntax, no `echo -e`, no conflict markers |
